@@ -17,6 +17,15 @@ class Settings(BaseSettings):
     retry_max_delay: float = 8.0
     enable_fault_injection: bool = False
 
+    # Exercise 4: context memory
+    summary_model: str = "claude-haiku-5-5"
+    memory_threshold: int = 2000  # compact when the next request would exceed this many tokens
+    memory_keep_turns: int = 4  # newest turns kept verbatim (fewer only if they are huge)
+    memory_summary_words: int = 150
+    memory_background: bool = False  # True: summarize after replying instead of before
+    token_margin: float = 1.3  # tiktoken undercounts Claude; calibrate with count_tokens
+    session_db: str | None = None  # SQLite file path; None = in-memory store
+
 
 @lru_cache
 def get_settings() -> Settings:

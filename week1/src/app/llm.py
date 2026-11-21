@@ -32,9 +32,13 @@ class TextDelta:
 @dataclass
 class Done:
     stop_reason: str | None
-    input_tokens: int
-    output_tokens: int
+    input_tokens: int  # uncached input only
+    output_tokens: int  # includes thinking tokens
     attempts: int
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    thinking_tokens: int = 0
+    model: str = ""  # model that actually answered (may differ after a server-side fallback)
 
 
 def make_client(settings: Settings) -> anthropic.AsyncAnthropic:
@@ -80,8 +84,11 @@ async def stream_chat(
     max_tokens: int,
     fault: Fault | None = None,
     fault_count: int = 0,
+    cache: bool = False,
 ) -> AsyncIterator[TextDelta | Done]:
-    extra = {"system": system} if system else {}
+    extra: dict[str, Any] = {"system": system} if system else {}
+    if cache:
+        extra["cache_control"] = {"type": "ephemeral"}  # automatic breakpoint on the last block
     for attempt in range(settings.max_retries + 1):
         emitted = False
         try:
@@ -100,11 +107,17 @@ async def stream_chat(
                     emitted = True
                     yield TextDelta(text)
                 final = await stream.get_final_message()
+            u = final.usage
+            details = u.output_tokens_details
             yield Done(
                 stop_reason=final.stop_reason,
-                input_tokens=final.usage.input_tokens,
-                output_tokens=final.usage.output_tokens,
+                input_tokens=u.input_tokens,
+                output_tokens=u.output_tokens,
                 attempts=attempt + 1,
+                cache_read_tokens=u.cache_read_input_tokens or 0,
+                cache_write_tokens=u.cache_creation_input_tokens or 0,
+                thinking_tokens=(details.thinking_tokens or 0) if details else 0,
+                model=final.model,
             )
             return
         except RETRYABLE as err:

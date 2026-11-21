@@ -5,12 +5,13 @@ from dataclasses import asdict
 from typing import Annotated, Literal
 
 import anthropic
-from fastapi import FastAPI, Header, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field
 
 from .config import get_settings
 from .llm import RETRYABLE, Done, Fault, TextDelta, make_client, stream_chat
+from .memory import Compacted, CompactionFailed, MessageTooLarge, OverBudget, TurnDone, build_chat_service
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
@@ -21,7 +22,9 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.settings = settings
     app.state.client = make_client(settings)
+    app.state.chat = build_chat_service(settings, app.state.client)
     yield
+    await app.state.chat.drain()  # let background compactions finish before closing the client
     await app.state.client.close()
 
 
@@ -89,3 +92,61 @@ async def chat_stream(
     except anthropic.APIError as err:
         log.exception("chat stream failed")
         yield error_event(err)
+
+
+# ---------------- Exercise 4: chat with server-side memory ----------------
+
+SessionId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+
+
+class SessionChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=20_000)  # cheap char guard before tokenizing
+
+
+def session_message(body: SessionChatRequest, request: Request) -> str:
+    """Token guard. A dependency runs before the endpoint, so this is a real 413 response;
+    an error raised inside the generator would arrive after the 200 + SSE headers."""
+    try:
+        request.app.state.chat.check_message(body.message)
+    except MessageTooLarge as err:
+        raise HTTPException(status_code=413, detail=str(err)) from err
+    return body.message
+
+
+MEMORY_EVENTS = {Compacted: "compacted", CompactionFailed: "compaction_failed", OverBudget: "over_budget"}
+
+
+@app.post("/v1/sessions/{session_id}/chat", response_class=EventSourceResponse)
+async def session_chat(
+    session_id: SessionId, message: Annotated[str, Depends(session_message)], request: Request
+) -> AsyncIterable[ServerSentEvent]:
+    try:
+        async for ev in request.app.state.chat.chat(session_id, message):
+            match ev:
+                case TextDelta(text=text):
+                    yield ServerSentEvent(event="delta", data={"text": text})
+                case Compacted() | CompactionFailed() | OverBudget():
+                    yield ServerSentEvent(event=MEMORY_EVENTS[type(ev)], data=asdict(ev))
+                case TurnDone(stop_reason="refusal"):
+                    yield ServerSentEvent(
+                        event="error",
+                        data={"type": "refusal", "retryable": False, "message": "Request declined"},
+                    )
+                case TurnDone():
+                    yield ServerSentEvent(event="done", data=asdict(ev))
+    except anthropic.APIError as err:
+        log.exception("session chat failed")
+        yield error_event(err)
+
+
+@app.get("/v1/sessions/{session_id}")
+async def get_session(session_id: SessionId, request: Request) -> dict:
+    state = await request.app.state.chat.state(session_id)
+    if state is None:
+        raise HTTPException(status_code=404, detail="session not found")
+    return state
+
+
+@app.delete("/v1/sessions/{session_id}", status_code=204)
+async def delete_session(session_id: SessionId, request: Request) -> None:
+    await request.app.state.chat.store.delete(session_id)

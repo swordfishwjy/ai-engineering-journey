@@ -2,7 +2,7 @@
 
 > Plan mapping: Week 1 / Saturday / Exercise 4 (`docs/current-week.md`). The full-plan row (`study-plan.md`) adds streaming responses and token billing stats, so both are included here.
 >
-> Every code block below was run before being written here: **59 tests pass** (31 from earlier exercises + 28 new) using fakes and a mocked HTTP transport. Only `demo.py` (Step 9) calls the real API.
+> Every code block below was run before being written here: **63 tests pass** (31 from earlier exercises + 32 new) using fakes and a mocked HTTP transport. Only `demo.py` (Step 9) calls the real API.
 
 ---
 
@@ -13,7 +13,8 @@
 A long chat resends its whole history on every request, so input tokens per turn grow linearly and **total cost grows quadratically**. Eventually you also hit the context limit. You will build a chat backend that keeps every request **under a token budget**:
 
 - Count history tokens before each request.
-- When the next request would exceed **~2000 tokens**, a cheap model (Haiku 5.5) **folds the oldest turns into a rolling `Conversation Summary`**. The **last 4 turns stay verbatim**.
+- When the next request would exceed **~2000 tokens**, a cheap model (Haiku 5.5) **folds the oldest turns into a rolling `Conversation Summary`**. The **last 4 turns stay verbatim** (fewer if those 4 alone are huge, minimum 1).
+- What "bounded" really means: requests stay under ~2000 tokens, **except** the turn right after one huge message. That turn can't be folded yet, so it is sent over budget with an `over_budget` event, and the next turn folds it away. Requests stay under the 4000-token hard limit, and a single message over ~1000 tokens is rejected with **HTTP 413** before any tokens are spent.
 - Sessions are keyed by `session_id` and stored in memory (SQLite optional).
 - Many sessions run concurrently. Requests for the **same** session are serialized so turns are never lost or summarized twice.
 - Responses stream over SSE. Every turn reports exact token usage and $ cost, split into `chat` and `summarizer`.
@@ -47,6 +48,8 @@ Per request, inside the session lock:
 load session ─► estimate request tokens ─► > threshold? ─yes─► summarize oldest turns (Haiku) ─► replace with summary
                                              │                                  │ fails?
                                              │                                  └─► keep history; > hard limit? drop oldest (sliding window)
+                                             ▼
+                         still > threshold? (nothing left to fold) ─► `over_budget` event, send anyway
                                              ▼
                          stream reply (SSE deltas) ─► store turn (text only) + exact usage ─► `done` event with cost
 ```
@@ -329,6 +332,17 @@ import tiktoken
 log = logging.getLogger(__name__)
 
 MESSAGE_OVERHEAD = 4  # rough per-message framing (role, separators)
+CHARS_PER_TOKEN = 3.5  # fallback estimate when tiktoken's encoding file can't be loaded
+
+
+def _load_encoding() -> tiktoken.Encoding | None:
+    """tiktoken downloads o200k_base on first use (cached after). A failed download (offline,
+    TLS-inspecting proxy) must not stop the app from starting: fall back to a chars-based estimate."""
+    try:
+        return tiktoken.get_encoding("o200k_base")
+    except Exception as err:  # requests SSLError/ConnectionError, or ValueError on a hash mismatch
+        log.warning("tiktoken unavailable (%s); estimating tokens as len(text) / %s", type(err).__name__, CHARS_PER_TOKEN)
+        return None
 
 
 class TokenCounter:
@@ -342,12 +356,13 @@ class TokenCounter:
         self.client = client  # None = estimate only (tests, offline)
         self.model = model
         self.margin = margin
-        self._enc = tiktoken.get_encoding("o200k_base")
+        self._enc = _load_encoding()  # eager: a blocking download at startup, never inside a request
 
     def text(self, s: str) -> int:
         # encode_ordinary: special-token strings like "<|endoftext|>" are plain text.
         # encode() would raise ValueError on them -> any user could 500 the endpoint.
-        return math.ceil(len(self._enc.encode_ordinary(s)) * self.margin)
+        n = len(self._enc.encode_ordinary(s)) if self._enc else len(s) / CHARS_PER_TOKEN
+        return math.ceil(n * self.margin)
 
     def messages(self, system: str, messages: list[dict[str, Any]]) -> int:
         n = self.text(system)
@@ -375,6 +390,8 @@ class TokenCounter:
   2. `response.usage` from the previous turn: exact and free. The service uses this most (Step 6).
   3. `exact()`: `count_tokens`. Exact and free, but a network call with its own rate limit. It is only called near the threshold.
 - `exact()` **degrades to the estimate** on any API error. A token count must never be the reason a chat fails.
+- **The same rule applies at startup.** tiktoken downloads its encoding file the first time it's used. If that fails (offline, or a TLS-inspecting proxy), `_load_encoding()` logs a warning and `text()` falls back to `len(text) / 3.5`. The app still starts, just with a rougher estimate; the ×margin and the exact check near the threshold absorb most of the error.
+- **Loaded eagerly in `__init__`, not lazily.** A lazy load would make the first chat request do a blocking network download inside an async route and freeze the event loop. In `__init__` it runs once, during `lifespan` startup, before any request is served.
 - `client=None` makes it a pure estimator, which the tests use.
 - **Calibrate the margin once:** run `exact()` and `messages()` on ~20 real conversations (English *and* Chinese) and set `margin = median(exact / estimate)`. Record the ratio in your notes.
 
@@ -751,6 +768,7 @@ class MemoryConfig:
     clip_chars: int = 2000  # per-message clip inside the transcript
     max_tokens: int = 1024  # chat reply budget
     background: bool = False  # summarize after the reply instead of before it
+    message_ratio: float = 0.5  # reject a new message bigger than threshold * ratio (HTTP 413)
 
     @property
     def hard_limit(self) -> int:
@@ -759,6 +777,19 @@ class MemoryConfig:
     @property
     def kept_budget(self) -> int:
         return int(self.threshold * self.kept_ratio)
+
+    @property
+    def max_message_tokens(self) -> int:
+        return int(self.threshold * self.message_ratio)
+
+
+class MessageTooLarge(ValueError):
+    """The new message alone would eat too much of the budget. Raised before any tokens are spent."""
+
+    def __init__(self, tokens: int, limit: int) -> None:
+        super().__init__(f"message is ~{tokens} tokens; the limit is {limit}")
+        self.tokens = tokens
+        self.limit = limit
 
 
 # ---- events yielded by ChatService.chat() ----
@@ -772,7 +803,18 @@ class Compacted:
 
 @dataclass
 class CompactionFailed:
-    error: str
+    error: str  # the summarizer failed; history is untouched
+
+
+@dataclass
+class OverBudget:
+    """Still over the threshold after compaction, and nothing foldable is left (a big new message,
+    one huge kept turn, or a background compaction still running). Sent anyway: the threshold is a
+    cost policy, not an API limit, and the next turn folds the big turn away."""
+
+    tokens: int
+    threshold: int
+    message_tokens: int  # estimate for the new message alone
 
 
 @dataclass
@@ -787,7 +829,7 @@ class TurnDone:
     session_cost_usd: float
 
 
-ChatEvent = Compacted | CompactionFailed | TextDelta | TurnDone
+ChatEvent = Compacted | CompactionFailed | OverBudget | TextDelta | TurnDone
 
 
 def _usage_from_done(d: Done) -> CallUsage:
@@ -849,22 +891,37 @@ class ChatService:
             return estimate
         return usage.prompt_tokens - s.known_tokens + usage.reply_tokens + MESSAGE_OVERHEAD
 
+    def check_message(self, text: str) -> int:
+        """Token estimate for a new message; raises MessageTooLarge past the limit. The HTTP route
+        calls this before streaming starts, so the client gets a real 413 instead of an SSE error."""
+        tokens = self.counter.text(text)
+        if tokens > self.cfg.max_message_tokens:
+            raise MessageTooLarge(tokens, self.cfg.max_message_tokens)
+        return tokens
+
     # ---------- the main entry point ----------
     async def chat(self, sid: str, text: str) -> AsyncIterator[ChatEvent]:
+        message_tokens = self.check_message(text)  # again here for direct callers (demo, tests)
         lock = self._lock(sid)  # local var keeps the weak entry alive for this whole request
         async with lock:  # one request per session at a time; sessions run in parallel
             s = await self.store.get(sid) or Session(id=sid)
 
             tokens = await self.request_tokens(s, text)
             if tokens > self.cfg.threshold and not self.cfg.background:
-                yield await self._compact_inline(s, tokens)
-                tokens = await self.request_tokens(s, text)
+                # One attempt only: after a fold, plan_fold() on what is left returns 0, so a loop
+                # would fold nothing. Whatever is still over budget can't be compacted this turn.
+                if ev := await self._compact_inline(s, tokens):
+                    yield ev
+                    tokens = await self.request_tokens(s, text)
             if tokens > self.cfg.hard_limit:  # summarizer failing (or background lagging)
                 n = plan_fold(s.turns, keep=self.cfg.keep_turns, kept_budget=self.cfg.kept_budget)
                 if n:
                     apply_drop(s, n)
                     after = await self.request_tokens(s, text)
                     yield Compacted(mode="dropped", turns=n, tokens_before=tokens, tokens_after=after)
+                    tokens = after
+            if tokens > self.cfg.threshold:
+                yield OverBudget(tokens=tokens, threshold=self.cfg.threshold, message_tokens=message_tokens)
 
             reply: list[str] = []
             done: Done | None = None
@@ -913,10 +970,10 @@ class ChatService:
             summary = r.text
         return summary
 
-    async def _compact_inline(self, s: Session, tokens_before: int) -> Compacted | CompactionFailed:
+    async def _compact_inline(self, s: Session, tokens_before: int) -> Compacted | CompactionFailed | None:
         n = plan_fold(s.turns, keep=self.cfg.keep_turns, kept_budget=self.cfg.kept_budget)
         if n == 0:
-            return CompactionFailed("nothing to fold: the kept turns alone exceed the threshold")
+            return None  # nothing foldable: not a failure; chat() reports OverBudget instead
         usages: list[CallUsage] = []
         try:
             summary = await self._summarize(s.summary, s.turns[:n], usages)
@@ -1013,7 +1070,17 @@ from app.config import Settings
 from app.llm import stream_chat
 
 from .models import CallUsage, Session, TokenUsage, Turn
-from .service import CHAT_SYSTEM, ChatEvent, ChatService, Compacted, CompactionFailed, MemoryConfig, TurnDone
+from .service import (
+    CHAT_SYSTEM,
+    ChatEvent,
+    ChatService,
+    Compacted,
+    CompactionFailed,
+    MemoryConfig,
+    MessageTooLarge,
+    OverBudget,
+    TurnDone,
+)
 from .store import InMemoryStore, SessionStore, SqliteStore
 from .summarizer import ClaudeSummarizer, Summarizer, SummaryError, SummaryResult
 from .tokens import TokenCounter
@@ -1028,6 +1095,8 @@ __all__ = [
     "CompactionFailed",
     "InMemoryStore",
     "MemoryConfig",
+    "MessageTooLarge",
+    "OverBudget",
     "Session",
     "SessionStore",
     "SqliteStore",
@@ -1071,6 +1140,9 @@ def build_chat_service(settings: Settings, client: anthropic.AsyncAnthropic) -> 
 - `_turn_tokens` stores each turn's size **from usage deltas**: `prompt_tokens − known_tokens` is exactly the new user message, and `reply_tokens` is exactly the answer. So `plan_fold` works with exact numbers, not estimates.
 
 *Inline compaction (default).*
+- **Exactly one attempt per request, no loop.** After a fold, `plan_fold` on the remaining turns returns 0 (they are ≤4 turns within `kept_budget`, or a single turn), so a second pass would fold nothing. What can still be over budget: the new message (not answered yet, so not foldable) or one huge kept turn (`min_keep=1`). That is reported as `OverBudget` and **sent anyway**: the threshold is a cost policy, not an API limit, and the big turn is folded on the next request.
+- `_compact_inline` returns `None` when there is nothing to fold. `CompactionFailed` now means only "the summarizer failed", so a dashboard counting it measures real failures.
+- `check_message` caps the new message at `threshold × message_ratio` (1000 tokens). Without it, the 20,000-char limit allows ~5000 tokens, about 2.5× the whole budget, in one message.
 - Compaction runs before the request, inside the lock. The user waits for one Haiku call (~1s) once every few turns.
 - On failure, the history is left untouched and the next turn retries.
 - Past `hard_limit` (2 × threshold), it drops the oldest turns anyway (sliding window), so a summarizer outage can't make requests grow forever.
@@ -1101,10 +1173,10 @@ Imports and lifespan:
 
 ```diff
 -from fastapi import FastAPI, Header, Request
-+from fastapi import FastAPI, Header, HTTPException, Path, Request
++from fastapi import Depends, FastAPI, Header, HTTPException, Path, Request
  ...
  from .llm import RETRYABLE, Done, Fault, TextDelta, make_client, stream_chat
-+from .memory import Compacted, CompactionFailed, TurnDone, build_chat_service
++from .memory import Compacted, CompactionFailed, MessageTooLarge, OverBudget, TurnDone, build_chat_service
 ```
 
 ```diff
@@ -1124,21 +1196,33 @@ SessionId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 
 
 class SessionChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=20_000)
+    message: str = Field(min_length=1, max_length=20_000)  # cheap char guard before tokenizing
+
+
+def session_message(body: SessionChatRequest, request: Request) -> str:
+    """Token guard. A dependency runs before the endpoint, so this is a real 413 response;
+    an error raised inside the generator would arrive after the 200 + SSE headers."""
+    try:
+        request.app.state.chat.check_message(body.message)
+    except MessageTooLarge as err:
+        raise HTTPException(status_code=413, detail=str(err)) from err
+    return body.message
+
+
+MEMORY_EVENTS = {Compacted: "compacted", CompactionFailed: "compaction_failed", OverBudget: "over_budget"}
 
 
 @app.post("/v1/sessions/{session_id}/chat", response_class=EventSourceResponse)
 async def session_chat(
-    session_id: SessionId, body: SessionChatRequest, request: Request
+    session_id: SessionId, message: Annotated[str, Depends(session_message)], request: Request
 ) -> AsyncIterable[ServerSentEvent]:
     try:
-        async for ev in request.app.state.chat.chat(session_id, body.message):
+        async for ev in request.app.state.chat.chat(session_id, message):
             match ev:
                 case TextDelta(text=text):
                     yield ServerSentEvent(event="delta", data={"text": text})
-                case Compacted() | CompactionFailed():
-                    name = "compacted" if isinstance(ev, Compacted) else "compaction_failed"
-                    yield ServerSentEvent(event=name, data=asdict(ev))
+                case Compacted() | CompactionFailed() | OverBudget():
+                    yield ServerSentEvent(event=MEMORY_EVENTS[type(ev)], data=asdict(ev))
                 case TurnDone(stop_reason="refusal"):
                     yield ServerSentEvent(
                         event="error",
@@ -1165,9 +1249,10 @@ async def delete_session(session_id: SessionId, request: Request) -> None:
 ```
 
 **How it works:**
-- **SSE events:** `delta` (text), `compacted` / `compaction_failed` (sent *before* the reply when compaction ran), `done` (usage, prompt/history tokens, turn cost, session cost), `error`.
+- **SSE events:** `delta` (text), `compacted` / `compaction_failed` / `over_budget` (sent *before* the reply), `done` (usage, prompt/history tokens, turn cost, session cost), `error`.
+- **413 via a dependency, not inside the generator.** FastAPI resolves dependencies before calling the endpoint, so `HTTPException` in `session_message` becomes a normal 413 response. Raised inside the async generator, it would happen after the `200` and SSE headers were already sent. That's why `chat()` checks again: the demo and tests call it directly.
 - `SessionId` is validated by regex, because the ID is used as a storage key and you shouldn't let a client choose arbitrary keys.
-- `max_length=20_000` on the message is a cheap guard against huge pastes before any tokens are spent.
+- `max_length=20_000` is a cheap character guard that runs before tokenizing. The token guard (413) is the real limit.
 - Same as in Exercise 1: once the stream has started, the HTTP status is already 200, so errors must be sent as `event: error`.
 
 ### Try it
@@ -1190,7 +1275,7 @@ curl -X DELETE localhost:8000/v1/sessions/demo
 
 ```bash
 uv run pytest -q
-# 59 passed, 10 deselected   (the 10 deselected are Exercise 3's live tests)
+# 63 passed, 10 deselected   (the 10 deselected are Exercise 3's live tests)
 ```
 
 ### `tests/memory_fakes.py`
@@ -1322,6 +1407,16 @@ def test_counter_survives_special_tokens_and_applies_margin():
     assert TokenCounter(margin=1.5).text("<|endoftext|> hello") >= raw * 1.5
 
 
+def test_counter_falls_back_when_tiktoken_cannot_load(monkeypatch):
+    def fail(name):
+        raise OSError("simulated download failure")
+
+    monkeypatch.setattr("app.memory.tokens.tiktoken.get_encoding", fail)
+    c = TokenCounter(margin=1.0)
+    assert c._enc is None
+    assert c.text("x" * 35) == 10  # len / 3.5
+
+
 def test_cost_math():
     u = CallUsage(model="claude-haiku-5-5", input=1_000_000, output=1_000_000, cache_read=1_000_000)
     assert round(u.cost_usd(), 4) == 0.10 + 0.50 + 0.01
@@ -1348,6 +1443,8 @@ from app.memory import (
     CompactionFailed,
     InMemoryStore,
     MemoryConfig,
+    MessageTooLarge,
+    OverBudget,
     SqliteStore,
     TokenCounter,
     TurnDone,
@@ -1500,6 +1597,23 @@ async def test_sqlite_store_roundtrip(tmp_path):
     assert s.usage["chat"].calls == 15
     await store.delete("s1")
     assert await store.get("s1") is None
+
+
+async def test_nothing_to_fold_reports_over_budget_not_failure():
+    service, llm, summarizer = make_service(threshold=300, message_ratio=2.0)
+    events = await run(service, "s1", "word " * 300)  # the first message alone is over the threshold
+    assert not summarizer.calls and not any(isinstance(e, CompactionFailed) for e in events)
+    [over] = [e for e in events if isinstance(e, OverBudget)]
+    assert over.tokens > 300 and over.message_tokens > 300
+    assert isinstance(events[-1], TurnDone) and len(llm.requests) == 1  # sent anyway
+
+
+async def test_oversized_message_is_rejected_before_any_call():
+    service, llm, _ = make_service()  # threshold 2000 -> message limit 1000
+    with pytest.raises(MessageTooLarge) as exc:
+        await run(service, "s1", "word " * 2000)
+    assert exc.value.limit == 1000 and not llm.requests
+    assert await service.store.get("s1") is None
 ```
 
 ### `tests/test_memory_sdk.py`: real SDK, mocked HTTP
@@ -1645,6 +1759,12 @@ def test_chat_streams_and_compacts(client):
 def test_rejects_bad_session_id_and_empty_message(client):
     assert client.post("/v1/sessions/bad id!/chat", json={"message": "hi"}).status_code == 422
     assert client.post("/v1/sessions/abc/chat", json={"message": ""}).status_code == 422
+
+
+def test_oversized_message_is_413_before_streaming(client):
+    r = client.post("/v1/sessions/abc/chat", json={"message": "word " * 2000})  # 10K chars, ~2.6K tokens
+    assert r.status_code == 413 and "the limit is 1000" in r.json()["detail"]
+    assert client.get("/v1/sessions/abc").status_code == 404  # nothing stored
 ```
 
 **How it works:**
@@ -1663,10 +1783,10 @@ def test_rejects_bad_session_id_and_empty_message(client):
 ```python
 """Live demo (REAL API): the same scripted chat with and without compaction.
 
-    uv run python -m app.memory.demo --turns 16
+    uv run python -m app.memory.demo --turns 16 [--model claude-haiku-5-5]
 
 Prints per-turn prompt size for both runs, total cost, and whether facts from turn 1
-survived compaction. Roughly $0.01-0.05 on Haiku 5.5.
+survived compaction. Roughly $0.01-0.05 with the default Haiku 5.5 chat model.
 """
 
 import argparse
@@ -1717,9 +1837,12 @@ async def converse(service: ChatService, sid: str, turns: int) -> tuple[list[int
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--turns", type=int, default=16)
+    ap.add_argument("--model", default="claude-haiku-5-5", help="chat model (overrides DEFAULT_MODEL)")
     args = ap.parse_args()
 
-    settings = get_settings()
+    # DEFAULT_MODEL may be Opus (~40x Haiku's price); pin the chat model for a cheap, repeatable demo.
+    settings = get_settings().model_copy(update={"default_model": args.model})
+    print(f"chat model: {settings.default_model}, summarizer: {settings.summary_model}")
     client = make_client(settings)
     try:
         baseline = build_chat_service(settings.model_copy(update={"memory_threshold": 10**9}), client)
@@ -1750,8 +1873,11 @@ if __name__ == "__main__":
 ```
 
 ```bash
-uv run python -m app.memory.demo --turns 16
+uv run python -m app.memory.demo --turns 16                       # chat + summarizer on Haiku 5.5
+uv run python -m app.memory.demo --turns 16 --model claude-sonnet-5-5   # compare a bigger chat model
 ```
+
+`--model` overrides `DEFAULT_MODEL` for this script only. Without it, an Opus default in `.env` would make the demo ~40× more expensive.
 
 **What to look for:**
 - **Shape:** the no-compaction column grows linearly. The compaction column is a **sawtooth**: it climbs to ~2000, drops to ~900, and climbs again.
@@ -1773,7 +1899,8 @@ Trade-off to note: with a 2000-token threshold and long replies, "keep the last 
 
 ## Troubleshooting
 
-- **`SSLError: CERTIFICATE_VERIFY_FAILED` from tiktoken on first use.** tiktoken downloads `o200k_base` once via `requests`, which uses certifi's CA bundle. Behind a TLS-inspecting proxy this fails. I hit this in my sandbox; your machine may be fine. Fixes:
+- **`tiktoken unavailable (SSLError)` warning at startup** (older versions of `tokens.py` crashed instead). tiktoken downloads `o200k_base` once via `requests`, which uses certifi's CA bundle; behind a TLS-inspecting proxy that fails. The app still runs on the `len/3.5` fallback, but fix it to get accurate estimates:
+  - make all Python HTTPS use the macOS keychain: `uv add truststore`, then `import truststore; truststore.inject_into_ssl()` at the very top of each entry point, or
   - `export REQUESTS_CA_BUNDLE=/path/to/corporate-ca.pem`, or
   - pre-download with curl (which uses the macOS keychain):
     ```bash
