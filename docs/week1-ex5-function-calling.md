@@ -2,7 +2,7 @@
 
 > Plan mapping: Week 1 / Sunday / Exercise 5 (`docs/current-week.md`, `study-plan.md` 练习 5). No LangChain: the tool loop is hand-written on the Anthropic SDK.
 >
-> Every code block below was run before being written here: **89 tests pass** (63 from Exercises 1–4 + 26 new) using a scripted fake model and a mocked HTTP transport. Only `demo.py` (Step 8) calls the real API.
+> Every code block below was run before being written here: **90 tests pass** (63 from Exercises 1–4 + 27 new) using a scripted fake model and a mocked HTTP transport. Only `demo.py` (Step 8) calls the real API.
 
 ---
 
@@ -67,7 +67,8 @@ loop:
   run every tool_use block concurrently (validate -> execute -> result or error)
   messages += [assistant: resp.content (UNCHANGED),           # may hold thinking blocks
                user: [tool_result, tool_result, ...]]          # one block per tool_use, same order
-  last allowed step? -> next call gets tool_choice=none        # forces a text answer
+  next call is the last allowed one? -> send tool_choice=none  # forces a text answer
+  at the limit, stop whatever came back                        # hard stop, see Step 4
 ```
 
 ### Eight design decisions (the non-obvious parts)
@@ -80,7 +81,7 @@ loop:
 | 4 | **Strict schema + Pydantic validation** | `strict: true` constrains sampling to the schema: valid JSON, right types, no extra keys, a real tool name. It can't express `pattern` or `min`/`max`, so Pydantic re-validates every call. Defense in depth. |
 | 5 | **The model chooses arguments; the server owns identity and time** | `customer_id` comes from the request (auth), never from a tool argument. `days_since_purchase` is computed server-side. "Someone else's order" and "no such order" return the same error, so ids can't be probed. |
 | 6 | **Tool results are untrusted data** | `customer_notes` is customer-written text, and it contains a planted "IGNORE ALL PREVIOUS INSTRUCTIONS" (indirect prompt injection). The system prompt says tool results are data; structurally, no tool can move money, and the DB is read-only. |
-| 7 | **Bounded loop that always answers** | `max_steps` caps cost and latency. On the last step `tool_choice={"type": "none"}` forces a text answer from what the model already has, instead of raising or looping forever. |
+| 7 | **Bounded loop that always answers** | `max_steps` caps cost and latency. On the last step `tool_choice={"type": "none"}` forces a text answer from what the model already has, instead of raising. A hard stop at the limit backs it up, so termination never depends on the API honoring `tool_choice`. |
 | 8 | **Parallel calls run concurrently with `asyncio.gather`** | Safe here because all three tools are read-only. A tool with side effects (e.g. `issue_refund`) would need ordering or a confirmation step. |
 
 ### Files
@@ -723,7 +724,7 @@ class Agent:
 
         while True:
             steps += 1
-            last_step = steps == self.max_steps
+            last_step = steps >= self.max_steps
             resp = await self.create(
                 model=self.model,
                 max_tokens=self.max_tokens,
@@ -737,7 +738,9 @@ class Agent:
             )
             usage.add(_call_usage(resp))
 
-            if resp.stop_reason != "tool_use":
+            # Exit on a text answer, or at the step limit no matter what came back. tool_choice=none
+            # should already make the last reply text; this hard stop doesn't depend on the API honoring it.
+            if resp.stop_reason != "tool_use" or last_step:
                 break
 
             calls = [b for b in resp.content if b.type == "tool_use"]
@@ -783,8 +786,21 @@ class Agent:
 - `max_tokens`: the reply was cut off. It ends the loop, `AgentDone.stop_reason` reports it, and a warning is logged. Raise `max_tokens` if you see it.
 - `pause_turn` only happens with server-side tools (web search etc.), which this agent doesn't use.
 
-*Bounded.*
-- `max_steps` (6) caps model calls per question. On the last step, `tool_choice={"type": "none"}` forbids tools, so the model must answer with what it has. You get a useful answer and `forced_final=True` instead of an exception.
+*When the loop stops.* `while True` has exactly one exit, the `break`:
+
+| Exit | When | Result |
+|---|---|---|
+| `end_turn` | the model answers in text (normal) | `Answer` + `AgentDone(stop_reason="end_turn")` |
+| step limit | call number `max_steps` (6) is sent with `tool_choice: none`, so the model must answer in text | same, with `forced_final=True` |
+| `max_tokens` / `refusal` | reply cut off / declined | partial text / fixed apology, warning logged |
+| exception | API error after the SDK's retries, or client disconnect | not a `break`: it propagates, the route sends `event: error` |
+
+Tool failures are **not** an exit: they go back to the model as `is_error` results and the loop continues.
+
+*Two layers for the step limit.*
+- **Soft:** `tool_choice={"type": "none"}` on the last call. The model answers with what it already has, which is better than an exception.
+- **Hard:** `if resp.stop_reason != "tool_use" or last_step: break`, with `last_step = steps >= self.max_steps`. With only the soft layer, a reply that ignored `tool_choice` (an API bug, or a proxy that drops the field) would make `steps == max_steps` false from then on, and the loop would never end. The hard stop guarantees termination without trusting the API. The tool calls in that last reply are not executed. `test_hard_stop_even_if_the_model_ignores_tool_choice` covers this.
+- General rule: **an agent loop's termination must not depend on the model's (or the API's) cooperation.**
 - Typical runs: 2 steps (one lookup), 3 steps (chained lookup → refund).
 
 *Cost and latency.*
@@ -941,7 +957,7 @@ curl -N localhost:8000/v1/agent/chat -H 'content-type: application/json' -H 'x-c
 
 ```bash
 uv run pytest -q
-# 89 passed, 10 deselected
+# 90 passed, 10 deselected
 ```
 
 ### `tests/agent_fakes.py`
@@ -1256,6 +1272,19 @@ async def test_max_steps_forces_a_text_answer(tmp_path):
     assert model.requests[2]["tool_choice"] == {"type": "none"}
     done = events[-1]
     assert done.forced_final and done.steps == 3 and events[-2].text.startswith("Here is")
+
+
+async def test_hard_stop_even_if_the_model_ignores_tool_choice(tmp_path):
+    # A broken API/proxy that keeps returning tool_use on the last step must not loop forever.
+    stubborn = [message(text("Checking."), tool_use(f"t{i}", "search_policy_docs", {"keyword": "refund"})) for i in range(5)]
+    model = ScriptedModel(*stubborn)
+    events = await run(Agent(model, model="m", max_steps=2), make_ctx(tmp_path))
+
+    assert len(model.requests) == 2  # stopped at max_steps; 3 scripted replies left unused
+    assert sum(isinstance(e, ToolCall) for e in events) == 1  # the last step's tool_use is NOT executed
+    done = events[-1]
+    assert done.forced_final and done.stop_reason == "tool_use" and done.steps == 2
+    assert events[-2].text == "Checking."  # whatever text the last reply had
 
 
 async def test_prefix_is_stable_across_steps(tmp_path):

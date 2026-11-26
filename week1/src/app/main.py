@@ -3,12 +3,14 @@ from collections.abc import AsyncIterable
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Annotated, Literal
+from pathlib import Path as FilePath
 
 import anthropic
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field
 
+from .agent import AgentDone, Answer, ToolCall, ToolResult, build_agent, make_context
 from .config import get_settings
 from .llm import RETRYABLE, Done, Fault, TextDelta, make_client, stream_chat
 from .memory import Compacted, CompactionFailed, MessageTooLarge, OverBudget, TurnDone, build_chat_service
@@ -23,6 +25,9 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     app.state.client = make_client(settings)
     app.state.chat = build_chat_service(settings, app.state.client)
+    app.state.agent = build_agent(settings, app.state.client)
+    if not FilePath(settings.orders_db).exists():
+        log.warning("%s missing: run `uv run python -m app.agent` to seed demo orders", settings.orders_db)
     yield
     await app.state.chat.drain()  # let background compactions finish before closing the client
     await app.state.client.close()
@@ -150,3 +155,39 @@ async def get_session(session_id: SessionId, request: Request) -> dict:
 @app.delete("/v1/sessions/{session_id}", status_code=204)
 async def delete_session(session_id: SessionId, request: Request) -> None:
     await request.app.state.chat.store.delete(session_id)
+    
+    
+# ---------------- Exercise 5: function-calling agent ----------------
+
+# Stand-in for auth. In production the customer id comes from the session/JWT, never from the model.
+CustomerId = Annotated[str, Header(pattern=r"^c-\d{1,8}$")]
+
+
+class AgentRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/v1/agent/chat", response_class=EventSourceResponse)
+async def agent_chat(
+    body: AgentRequest, request: Request, x_customer_id: CustomerId = "c-42"
+) -> AsyncIterable[ServerSentEvent]:
+    ctx = make_context(request.app.state.settings, x_customer_id)
+    try:
+        async for ev in request.app.state.agent.run(body.message, ctx):
+            match ev:
+                case ToolCall():
+                    yield ServerSentEvent(event="tool_call", data=asdict(ev))
+                case ToolResult(step=step, result=r):
+                    yield ServerSentEvent(
+                        event="tool_result",
+                        data={"step": step, "id": r.tool_use_id, "name": r.name, "ok": r.ok,
+                              "content": r.content, "latency_ms": round(r.latency_s * 1000)},
+                    )
+                case Answer(text=text):
+                    yield ServerSentEvent(event="answer", data={"text": text})
+                case AgentDone():
+                    yield ServerSentEvent(event="done", data=asdict(ev))
+    except anthropic.APIError as err:
+        log.exception("agent failed")
+        yield error_event(err)
+
