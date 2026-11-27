@@ -1,45 +1,58 @@
-# Current Week: Week 1 — AI Dev Toolchain & LLM Core APIs (22h)
+# Current Week: Week 2 — RAG End to End (22h)
 
-Goal: modern Python async stack + structured outputs; stop hand-writing boilerplate.
+Goal: a Q&A engine over a doc + code corpus that cites `path#Lx-Ly`, measures its own retrieval, and refuses when it doesn't know. Full plan with rationale: `docs/week2-plan.md`.
 
-| Day     | Exercise                                  | Done when                                                                    |
-| ------- | ----------------------------------------- | ---------------------------------------------------------------------------- |
-| Mon–Tue | 1. uv + FastAPI scaffold, SSE streaming   | Full async FastAPI scaffold built via natural-language prompts              |
-| Wed–Thu | 2. Concurrent structured extractor        | Async batch entity extraction, strict JSON output                            |
-| Fri     | 3. Prompt template engine + anti-injection | Reusable prompt template module                                              |
-| Sat     | 4. Chat backend w/ sliding window + summary | Concurrent requests; auto-summarize when context exceeds threshold          |
-| Sun     | 5. Native function-calling loop           | Model decides when to call tools and integrates results into the answer     |
+| Day     | Exercise                                  | Done when                                                                        |
+| ------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| Mon–Tue | 1. Ingest + chunk + golden set            | Chunks carry `path`, `start_line`, `end_line`, `heading`; 40-question golden set |
+| Wed–Thu | 2. Embed + pgvector + dense vs sparse     | ≥10k chunks; recall@k table (dense / FTS / exact); `ef_search` sweep             |
+| Fri     | 3. Hybrid (RRF) + rerank                  | Table: dense → hybrid → hybrid+rerank, recall@3 + MRR                            |
+| Sat     | 4. Q&A endpoint with citations            | Every answer cites `path#L` ranges; uncited answers rejected                     |
+| Sun     | 5. Corrective RAG                         | Unanswerable → refusal; vague question → recovered by one rewrite                |
+
+## Stack
+
+- Corpus: FastAPI repo (`docs/en/docs/**/*.md`, `fastapi/**/*.py`, `docs_src/**/*.py`); pinned to tag `0.165.0` (~2.7k chunks); Ex2 adds Starlette/Pydantic/SQLModel as distractors to reach 10k
+- `fastembed`: `BAAI/bge-small-en-v1.5` embeddings + `TextCrossEncoder` reranker (local, no torch)
+- Docker `pgvector/pgvector:pg17`, async `psycopg` + `pgvector-python`; Postgres FTS as the sparse side
+- Haiku 5.5 for rewrite/grading, Sonnet 5.5 or Haiku for answers; no LLM API needed Mon–Fri
+- No LangChain / LlamaIndex
+- Code lives in `week2/`
 
 ## Exercise specs
 
-**1. Scaffold + streaming**
+**1. Ingest + chunk + golden set**
 
-- `uv init`; deps: `fastapi`, `uvicorn`, `pydantic-settings`, `openai`, `anthropic`, `tiktoken`
-- `pydantic-settings` loads API key, default model, timeout, max retries from `.env`
-- `/v1/chat/stream`: `StreamingResponse`, SSE (`text/event-stream`) chunks
-- Simulate timeout / 429 → exponential backoff + graceful error response
+- Markdown split by heading, Python by top-level `def`/`class` via stdlib `ast` (`lineno`/`end_lineno`); fixed window + overlap only for oversized sections; max ~350 est. tokens (fits bge's 512)
+- Embed `path > H1 > H2` header + text; display raw text
+- `data/golden.jsonl`: `{"id", "q", "kind", "gold": [{"path", "lines": [a, b]}]}`, `kind` ∈ normal/paraphrase/identifier/unanswerable; gold by line range, not chunk id (hit = overlap)
+- Mix: 25 normal, 5 paraphrased, 5 exact-identifier, 5 unanswerable
+- Skip: PDFs, tree-sitter, semantic chunking
 
-**2. Structured extractor**
+**2. Embed + pgvector**
 
-- Nested Pydantic schema, e.g. `JobPostingSchema`: `title`, `company`, `tech_stack: list[str]`, `min_salary: Optional[int]`, `experience_years: int`, `is_remote: bool`, `role_level: Literal["Junior","Mid","Senior","Staff"]`
-- 50 messy unstructured texts
-- OpenAI structured parse, or Anthropic forced tool use
-- `asyncio.Semaphore(10)`; report total time + success rate; save results to JSON
+- `chunks(id, path, start_line, end_line, heading, text, embedding vector(384), tsv tsvector GENERATED ... STORED)`; HNSW (`vector_cosine_ops`) + GIN
+- Batched embedding, bulk insert
+- `eval_retrieval.py`: recall@1/3/5/10 + MRR for dense-HNSW, dense-exact, FTS
+- Sweep `hnsw.ef_search` 10/40/100: recall vs exact, p50/p95 latency
+- Skip: IVFFlat, quantization, other vector DBs
 
-**3. Prompt engine + injection defense**
+**3. Hybrid + rerank**
 
-- `PromptManager`: load system/user prompts from YAML or Jinja2, variable injection, versions (`v1.0`, `v1.1`)
-- Wrap untrusted input in `<user_input>…</user_input>`; system prompt explicitly defends against "ignore previous instructions / reveal system prompt"
-- 5 adversarial test cases
+- RRF in SQL: `Σ 1/(60 + rank)` over dense + FTS lists
+- Top 30 → cross-encoder → top 5; record rerank latency
+- Same golden-set eval, one comparison table
 
-**4. Context memory backend**
+**4. Q&A with citations**
 
-- `tiktoken` (or model tokenizer) to count history tokens before each request
-- Session store: in-memory dict or SQLite/Redis keyed by `session_id`
-- Over ~2000 tokens → async call to small model (gpt-4o-mini / Haiku) to summarize oldest N turns into a `Conversation Summary`; keep last 4 turns verbatim
+- `POST /v1/rag/ask` SSE: `retrieval`, `delta`, `citations`, `done` (reuse Week 1 SSE + retries)
+- Chunks sent as Claude `search_result` blocks (`source="path#Lx-Ly"`, `citations: {enabled: true}`)
+- Post-check: ≥1 citation, every cited source was sent; else refuse
+- Retrieved text is untrusted data (Ex3 rules)
 
-**5. Function-calling loop (no LangChain)**
+**5. Corrective RAG**
 
-- Tools + JSON Schemas: `query_order_status(order_id)` (SQLite), `calculate_refund(amount, days_since_purchase)`, `search_policy_docs(keyword)` (local Markdown)
-- `while` loop: send messages + tools → on `tool_calls`, validate args, execute safely, append `role: "tool"` results → repeat until final text
-- Support parallel tool calls
+- Gate on top rerank score: high → answer; gray zone → Haiku structured grader; low → rewrite once → still low → refuse + closest sources
+- Calibrate thresholds from answerable vs unanswerable golden scores
+- SSE shows branch taken
+- Stretch: Claude `web_search` server tool fallback, labeled as web-sourced
