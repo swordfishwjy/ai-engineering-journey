@@ -6,13 +6,15 @@
 
 import argparse
 import random
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from pydantic import ValidationError
 
+from .chunking import INCLUDE
 from .ingest import load_chunks, show
-from .models import Chunk, GoldItem, overlaps
+from .models import Chunk, GoldItem, Span, overlaps
 
 TARGET = {"normal": 25, "paraphrase": 5, "identifier": 5, "unanswerable": 5}
 
@@ -31,6 +33,23 @@ def load_golden(path: Path) -> list[GoldItem]:
         seen.add(item.id)
         items.append(item)
     return items
+
+
+def expand_includes(item: GoldItem, corpus: Path) -> GoldItem:
+    """A doc span that embeds `{* ../../docs_src/x.py *}` is answered just as well by x.py itself.
+    Credit the example file too, instead of hand-labeling it on every question (Ex2 finding)."""
+    extra: list[Span] = []
+    for sp in item.gold:
+        if not sp.path.endswith(".md"):
+            continue
+        lines = (corpus / sp.path).read_text(encoding="utf-8").split("\n")[sp.lines[0] - 1 : sp.lines[1]]
+        for line in lines:
+            if m := INCLUDE.match(line.strip()):
+                rel = re.sub(r"^(\.\./)+", "", m[1])
+                f = corpus / rel
+                if f.is_file() and all(s.path != rel for s in item.gold + extra):
+                    extra.append(Span(path=rel, lines=(1, len(f.read_text(encoding="utf-8").split("\n")))))
+    return item.model_copy(update={"gold": item.gold + extra}) if extra else item
 
 
 def check(golden: list[GoldItem], chunks: list[Chunk], corpus: Path, verbose: bool = False) -> int:
