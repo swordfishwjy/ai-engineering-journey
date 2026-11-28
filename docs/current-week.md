@@ -5,14 +5,14 @@ Goal: a Q&A engine over a doc + code corpus that cites `path#Lx-Ly`, measures it
 | Day     | Exercise                                  | Done when                                                                        |
 | ------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
 | Mon–Tue | 1. Ingest + chunk + golden set            | Chunks carry `path`, `start_line`, `end_line`, `heading`; 40-question golden set |
-| Wed–Thu | 2. Embed + pgvector + dense vs sparse     | ≥10k chunks; recall@k table (dense / FTS / exact); `ef_search` sweep             |
+| Wed–Thu | 2. Embed + pgvector + dense vs sparse     | ~8k chunks; recall@k table (dense / FTS / exact); `ef_search` sweep              |
 | Fri     | 3. Hybrid (RRF) + rerank                  | Table: dense → hybrid → hybrid+rerank, recall@3 + MRR                            |
 | Sat     | 4. Q&A endpoint with citations            | Every answer cites `path#L` ranges; uncited answers rejected                     |
 | Sun     | 5. Corrective RAG                         | Unanswerable → refusal; vague question → recovered by one rewrite                |
 
 ## Stack
 
-- Corpus: FastAPI repo (`docs/en/docs/**/*.md`, `fastapi/**/*.py`, `docs_src/**/*.py`); pinned to tag `0.165.0` (~2.7k chunks); Ex2 adds Starlette/Pydantic/SQLModel as distractors to reach 10k
+- Corpus: FastAPI repo (`docs/en/docs/**/*.md`, `fastapi/**/*.py`, `docs_src/**/*.py`); pinned to tag `0.165.0` (~2.7k chunks); Ex2 adds Starlette/Pydantic/SQLModel as distractors (~8.1k total)
 - `fastembed`: `BAAI/bge-small-en-v1.5` embeddings + `TextCrossEncoder` reranker (local, no torch)
 - Docker `pgvector/pgvector:pg17`, async `psycopg` + `pgvector-python`; Postgres FTS as the sparse side
 - Haiku 5.5 for rewrite/grading, Sonnet 5.5 or Haiku for answers; no LLM API needed Mon–Fri

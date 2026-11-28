@@ -28,7 +28,7 @@ The topics are right. Four things to change:
 | **No eval set until Week 5**, but Friday asks for "Top-3 accuracy before/after rerank"         | Build a 40-question golden set on **Day 1**. Every later stage is judged by the same numbers.                                              |
 | Mon–Tue tries PDF + Markdown + code + fixed + semantic + parent-child in 4h                    | One corpus (Markdown + Python). Structure-aware chunking only. Semantic chunking: read about it, don't build it.                          |
 | "10k rows, millisecond search" proves nothing: brute force over 10k vectors is already ms-level | Measure what HNSW actually trades: **recall vs exact search** and latency as you vary `ef_search`.                                         |
-| BM25 next to pgvector: pgvector doesn't do BM25                                                | Use Postgres full-text search (`tsvector` + `ts_rank_cd`) as the sparse side. It's BM25-like, and it's in the same DB. Fuse with RRF in SQL. |
+| BM25 next to pgvector: pgvector doesn't do BM25                                                | Use Postgres full-text search (`tsvector` + `ts_rank`, with the query rewritten from AND to OR) as the sparse side. It's BM25-like, and it's in the same DB. Fuse with RRF in SQL. |
 
 Smaller calls:
 
@@ -55,7 +55,7 @@ Smaller calls:
 | Day     | Exercise                                  | Done when                                                                        |
 | ------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
 | Mon–Tue | 1. Ingest + chunk + golden set             | Chunks carry `path`, `start_line`, `end_line`, `heading`. 40-question golden set exists. |
-| Wed–Thu | 2. Embed + pgvector + dense vs sparse      | ≥10k chunks indexed. Recall@5 table for dense / FTS / exact. `ef_search` sweep.  |
+| Wed–Thu | 2. Embed + pgvector + dense vs sparse      | ~8k chunks indexed. Recall@5 table for dense / FTS / exact. `ef_search` sweep.   |
 | Fri     | 3. Hybrid (RRF) + rerank                   | One table: dense → hybrid → hybrid+rerank, recall@3 and MRR.                      |
 | Sat     | 4. Q&A endpoint with citations             | Every claim cites `path#Lx-Ly`. Answers with no citations are rejected.          |
 | Sun     | 5. Corrective RAG                          | Unanswerable questions → refusal. Badly phrased questions → recovered by rewrite. |
@@ -106,7 +106,7 @@ Smaller calls:
 - **HNSW is approximate.**
   - `m` and `ef_construction` are set at build time.
   - `hnsw.ef_search` (default 40) is set per query: a higher value gives better recall and slower queries.
-  - At 10k rows, an exact scan is already fast. HNSW matters at about 1M+ rows. *(speculation on the exact crossover; measure it)*
+  - Measured in Ex2: at 8k rows an exact scan takes 11.5 ms vs 1.3 ms for HNSW, with identical golden recall at `ef_search=40`.
 - **Dense vs sparse fail differently.**
   - Dense handles paraphrase but misses exact identifiers and version numbers.
   - Full-text search is the opposite.
@@ -123,7 +123,7 @@ Smaller calls:
   - FTS.
 - **Sweep:** `ef_search` = 10, 40, 100. Record recall against exact, and p50/p95 latency.
 
-**Done when:** ≥10k chunks (FastAPI gives ~2.7k: add Starlette, Pydantic and SQLModel as distractor corpora), plus a results table and one sentence explaining which method wins on which question type.
+**Done when:** ~8k chunks (FastAPI's ~2.7k plus Starlette, Pydantic and SQLModel as distractor corpora), plus a results table and one sentence explaining which method wins on which question type.
 
 **Skip:** IVFFlat, quantization (`halfvec`/binary), other vector DBs. (These are Week 6 interview topics: know they exist.)
 

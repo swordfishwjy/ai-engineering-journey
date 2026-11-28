@@ -8,7 +8,12 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "fastembed>=0.9.1",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "truststore>=0.10.5",
 ]
 
 [build-system]
@@ -18,10 +23,11 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-name = "rag"
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["db: needs the docker Postgres (docker compose up -d); skipped if it is not running"]
