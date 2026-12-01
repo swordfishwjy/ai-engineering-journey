@@ -13,7 +13,7 @@ import pytest
 from rag.config import get_settings
 from rag.db import DIM, INDEXES, connect, load
 from rag.models import Chunk
-from rag.retrieve import dense, exact, sparse
+from rag.retrieve import dense, exact, hybrid, sparse
 
 pytestmark = [pytest.mark.anyio, pytest.mark.db]
 
@@ -78,4 +78,18 @@ async def test_sparse_ors_terms_so_long_questions_still_match(conn):
 async def test_set_local_does_not_leak_out_of_the_query(conn):
     await dense(conn, unit(0), 1, ef_search=7)
     cur = await conn.execute("SHOW hnsw.ef_search")
-    assert (await cur.fetchone())[0] == "40"
+    assert (await cur.fetchone())[0] == "40"  # server default, untouched by dense()
+
+
+async def test_hybrid_rrf_rewards_chunks_found_by_both(conn):
+    q = unit(1, 0)
+    q[1] += 0.1  # dense ranks: body 1, cors 2, tasks 3
+    q = q / np.linalg.norm(q)
+    # FTS matches only cors -> cors: 1/(60+2) + 1/(60+1) beats body's 1/(60+1) alone
+    res = await hybrid(conn, q, "cross origin", k=3)  # not "requests": it would match "Request Body" too
+    assert [c.path for c in res] == ["docs/cors.md", "docs/body.md", "docs/tasks.md"]
+
+
+async def test_hybrid_pool_bigger_than_default_ef_search(conn):
+    # HNSW returns at most ef_search rows; hybrid raises it so a large pool isn't silently cut
+    assert len(await hybrid(conn, unit(0), "zzz", k=3, pool=200)) == 3
