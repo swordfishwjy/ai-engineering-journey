@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     candidates: int = 30  # hybrid -> reranker
     top_k: int = 5  # reranker -> Claude
 
+    # Ex5: corrective RAG (thresholds on the top rerank score: calibrate with `python -m rag.calibrate`)
+    gate_high: float = 5.0
+    gate_low: float = -3.0
+    grader_model: str = "claude-haiku-5-5"
+
 
 @lru_cache
 def get_settings() -> Settings:

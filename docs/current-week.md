@@ -1,58 +1,52 @@
-# Current Week: Week 2 — RAG End to End (22h)
+# Current Week: Week 3 — AI Agents & State-Machine Orchestration (22h)
 
-Goal: a Q&A engine over a doc + code corpus that cites `path#Lx-Ly`, measures its own retrieval, and refuses when it doesn't know. Full plan with rationale: `docs/week2-plan.md`.
+Goal: know when a task needs an agent (and when a workflow is enough), the three classic loops (ReAct, Plan-and-Execute, Reflection), and how LangGraph adds persistence, time travel, human approval and multi-agent control. Explanation-first week: code covers only the core of each idea. Full plan with diagrams: `docs/week3-plan.md`.
 
-| Day     | Exercise                                  | Done when                                                                        |
-| ------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
-| Mon–Tue | 1. Ingest + chunk + golden set            | Chunks carry `path`, `start_line`, `end_line`, `heading`; 40-question golden set |
-| Wed–Thu | 2. Embed + pgvector + dense vs sparse     | ~8k chunks; recall@k table (dense / FTS / exact); `ef_search` sweep              |
-| Fri     | 3. Hybrid (RRF) + rerank                  | Table: dense → hybrid → hybrid+rerank, recall@3 + MRR                            |
-| Sat     | 4. Q&A endpoint with citations            | Every answer cites `path#L` ranges; uncited answers rejected                     |
-| Sun     | 5. Corrective RAG                         | Unanswerable → refusal; vague question → recovered by one rewrite                |
+| Day     | Exercise                                     | Done when                                                                                               |
+| ------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Mon–Tue | 1. Agent patterns + ReAct from scratch       | Can explain ReAct / Plan-and-Execute / Reflection with diagrams; ~40-line ReAct loop uses Week 2 RAG search as its only tool |
+| Wed–Thu | 2. LangGraph: Week 2 router as a graph       | Router runs as a `StateGraph` with a checkpointer; replay and fork from a past checkpoint demonstrated   |
+| Fri     | 3. Human-in-the-loop                         | Terminal loop: graph pauses before a risky action; approve, or reject with feedback → revised draft     |
+| Sat     | 4. Multi-agent: researcher + writer          | Hand-rolled supervisor produces a cited answer; hop budget + `recursion_limit` stop loops; tokens compared with single agent |
+| Sun     | 5. Project 2 design: Code Review Agent       | Topology diagram, state schema, stub nodes wired end to end, real `parse_ast` node, one-page design note |
 
 ## Stack
 
-- Corpus: FastAPI repo (`docs/en/docs/**/*.md`, `fastapi/**/*.py`, `docs_src/**/*.py`); pinned to tag `0.165.0` (~2.7k chunks); Ex2 adds Starlette/Pydantic/SQLModel as distractors (~8.1k total)
-- `fastembed`: `BAAI/bge-small-en-v1.5` embeddings + `TextCrossEncoder` reranker (local, no torch)
-- Docker `pgvector/pgvector:pg17`, async `psycopg` + `pgvector-python`; Postgres FTS as the sparse side
-- Haiku 5.5 for rewrite/grading, Sonnet 5.5 or Haiku for answers; no LLM API needed Mon–Fri
-- No LangChain / LlamaIndex
-- Code lives in `week2/`
+- `langgraph` (1.2.x): `StateGraph`, conditional edges, reducers, `InMemorySaver` checkpointer, `interrupt()` / `Command(resume=...)`, `get_state_history` / `update_state`
+- Raw `anthropic` SDK (`AsyncAnthropic`) inside nodes; no `langchain-anthropic`, no prebuilt agent/supervisor packages
+- Week 2 retrieval reused as a tool: `uv add --editable ../week2` (imports `rag`)
+- Haiku 5.5 for development; whole week well under $2
+- Code lives in `week3/`
 
 ## Exercise specs
 
-**1. Ingest + chunk + golden set**
+**1. Agent patterns + ReAct**
 
-- Markdown split by heading, Python by top-level `def`/`class` via stdlib `ast` (`lineno`/`end_lineno`); fixed window + overlap only for oversized sections; max ~350 est. tokens (fits bge's 512)
-- Embed `path > H1 > H2` header + text; display raw text
-- `data/golden.jsonl`: `{"id", "q", "kind", "gold": [{"path", "lines": [a, b]}]}`, `kind` ∈ normal/paraphrase/identifier/unanswerable; gold by line range, not chunk id (hit = overlap)
-- Mix: 25 normal, 5 paraphrased, 5 exact-identifier, 5 unanswerable
-- Skip: PDFs, tree-sitter, semantic chunking
+- Workflow (code picks the path) vs agent (LLM picks the path); default to the simplest workflow that works
+- ReAct loop on native tool calling: `search_docs` tool (`strict: true`), `max_steps`, last step `tool_choice: none` (forced answer), append `resp.content` unchanged, tool results are untrusted data
+- Compare cost/latency with Week 2's router on the same questions (e.g. g02)
+- Skip: framework agents, text-parsed "Thought/Action" prompts
 
-**2. Embed + pgvector**
+**2. LangGraph router**
 
-- `chunks(id, path, start_line, end_line, heading, text, embedding vector(384), tsv tsvector GENERATED ... STORED)`; HNSW (`vector_cosine_ops`) + GIN
-- Batched embedding, bulk insert
-- `eval_retrieval.py`: recall@1/3/5/10 + MRR for dense-HNSW, dense-exact, FTS
-- Sweep `hnsw.ef_search` 10/40/100: recall vs exact, p50/p95 latency
-- Skip: IVFFlat, quantization, other vector DBs
+- State as `TypedDict`; nodes return partial updates; `gate` as a conditional edge; `rewrite → search` cycle with a one-rewrite guard
+- `compile(checkpointer=InMemorySaver())`, `thread_id` per run; `draw_mermaid()` for the diagram
+- Time travel: `get_state_history` → replay (`invoke(None, cp.config)`) and fork (`update_state(..., as_node=...)`)
+- Remember: replay re-executes nodes (LLM calls run again); forks add branches, never erase
 
-**3. Hybrid + rerank**
+**3. Human-in-the-loop**
 
-- RRF in SQL: `Σ 1/(60 + rank)` over dense + FTS lists
-- Top 30 → cross-encoder → top 5; record rerank latency
-- Same golden-set eval, one comparison table
+- `interrupt(payload)` in a review node, resume with `Command(resume=...)` on the same `thread_id`
+- Approve / reject-with-feedback (loops back to drafting); side effects only in a node *after* approval (the interrupt node re-runs from its start on resume)
 
-**4. Q&A with citations**
+**4. Multi-agent**
 
-- `POST /v1/rag/ask` SSE: `retrieval`, `delta`, `citations`, `done` (reuse Week 1 SSE + retries)
-- Chunks sent as Claude `search_result` blocks (`source="path#Lx-Ly"`, `citations: {enabled: true}`)
-- Post-check: ≥1 citation, every cited source was sent; else refuse
-- Retrieved text is untrusted data (Ex3 rules)
+- Supervisor as a conditional edge; researcher = ReAct + `search_docs`, writer = one call over `notes` (shared state fields, not a shared message list)
+- Loop prevention: `hops` budget in state, checkable exit, explicit `recursion_limit` (default is ~10k in 1.2.25)
+- Measure tokens vs Monday's single agent; justify (or reject) the split
 
-**5. Corrective RAG**
+**5. Code Review Agent design**
 
-- Gate on top rerank score: high → answer; gray zone → Haiku structured grader; low → rewrite once → still low → refuse + closest sources
-- Calibrate thresholds from answerable vs unanswerable golden scores
-- SSE shows branch taken
-- Stretch: Claude `web_search` server tool fallback, labeled as web-sourced
+- Nodes: ingest → parse_ast → fan-out (static_check / security_scan / logic_review) → aggregate → propose_fix → human_approval → apply_and_test (≤2 tries) → report
+- Deterministic tools (ast, ruff, bandit/semgrep) before LLM judgment; findings cite exact lines
+- Week 4 continues with sandboxed execution, MCP, GitHub

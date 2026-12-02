@@ -1,4 +1,4 @@
-"""Ex4: POST /v1/rag/ask -> SSE: retrieval, delta..., citations, done.
+"""Ex4-5: POST /v1/rag/ask -> SSE: route..., retrieval, delta..., citations, done.
 
     uv run uvicorn rag.api:app --reload
     curl -N localhost:8000/v1/rag/ask -H 'content-type: application/json' -d '{"question": "How do I enable CORS?"}'
@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from . import rerank as rr
 from .answer import Citation, Delta, Final, stream_answer, verdict
 from .config import get_settings
+from .crag import Decision, Step, route
 from .embed import Embedder
 from .models import Chunk
 from .retrieve import hybrid
@@ -64,12 +65,35 @@ async def search(app: FastAPI, q: str) -> list[tuple[Chunk, float]]:
     return await asyncio.to_thread(rr.rerank, app.state.encoder, q, cands, s.top_k)
 
 
+REFUSAL = "I can't find that in the FastAPI docs."
+
+
 @app.post("/v1/rag/ask", response_class=EventSourceResponse)
 async def ask(body: AskRequest, request: Request) -> AsyncIterable[ServerSentEvent]:
     app, s = request.app, request.app.state.settings
-    hits = await search(app, body.question)
+    decision: Decision | None = None
+    try:
+        # Ex5: decide whether retrieval is good enough *before* paying for an answer
+        async for item in route(body.question, lambda q: search(app, q), app.state.client, s):
+            match item:
+                case Step():
+                    yield ServerSentEvent(event="route", data=asdict(item))
+                case Decision():
+                    decision = item
+    except anthropic.APIError as err:
+        log.exception("routing failed")
+        yield ServerSentEvent(event="error", data={"type": type(err).__name__, "status": getattr(err, "status_code", None)})
+        return
+
+    hits = decision.hits
     chunks = [c for c, _ in hits]
-    yield ServerSentEvent(event="retrieval", data=[{"source": c.id, "title": c.heading, "score": round(sc, 2)} for c, sc in hits])
+    sources = [{"source": c.id, "title": c.heading, "score": round(sc, 2)} for c, sc in hits]
+    yield ServerSentEvent(event="retrieval", data={"query": decision.query, "chunks": sources})
+
+    if decision.branch == "refused":
+        yield ServerSentEvent(event="delta", data={"text": REFUSAL})
+        yield ServerSentEvent(event="done", data={"status": "refused", "branch": "refused", "closest": sources[:3]})
+        return
 
     citations: list[Citation] = []
     final: Final | None = None
@@ -92,5 +116,10 @@ async def ask(body: AskRequest, request: Request) -> AsyncIterable[ServerSentEve
     reason = verdict(citations, chunks, final.stop_reason if final else None)
     yield ServerSentEvent(
         event="done",
-        data={"status": "rejected" if reason else "answered", "reason": reason, **(asdict(final) if final else {})},
+        data={
+            "status": "rejected" if reason else "answered",
+            "branch": decision.branch,
+            "reason": reason,
+            **(asdict(final) if final else {}),
+        },
     )
