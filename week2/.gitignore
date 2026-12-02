@@ -3,3 +3,4 @@ __pycache__/
 data/corpus/
 data/chunks.jsonl
 data/embeddings.npz
+.env
