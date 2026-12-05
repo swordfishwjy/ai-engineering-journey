@@ -32,7 +32,7 @@ Code lives in `week4/` (`uv init --package week4`, module `reviewer`). Start by 
 
 | Day | Topic | Done when |
 |---|---|---|
-| Mon–Tue (4h) | MCP: client–server, tools / resources / prompts | Your `repo-tools` MCP server works in Claude Code (and/or Cursor), and your own agent calls the same server through an MCP client |
+| Mon–Tue (4h) | MCP: client–server, tools / resources / prompts | Your `repo-tools` MCP server passes in-memory tests + Inspector ($0), Claude Code picks its tool in one headless Haiku run (≈1 call), and your own agent calls the same server through an MCP client |
 | Wed–Thu (4h) | Sandboxed execution | `run_in_sandbox()` blocks network and the root filesystem and survives a timeout. A write → run → fix loop turns a red test green within ≤ 2 retries |
 | Fri (2h) | Live UI + observability | A browser page shows the current node, tool inputs/outputs, and an Approve / Reject box for the interrupt |
 | Sat (6h) | Code Review Agent, for real | Real static checks + LLM review + fix + sandboxed tests on a **real historical bug** from an open-source repo; the hidden regression test passes |
@@ -162,19 +162,54 @@ if __name__ == "__main__":
 | `repo://file/../../etc/hosts` | rejected by the SDK's default resource security |
 | `get_prompt("review_diff", {"base": "HEAD~2"})` | the rendered prompt text |
 
+**Built version:** `week4/src/reviewer/mcp_server.py` adds `changed_functions` and builds the server in a `make_server(root)` factory so tests can point it at a temp repo. Two lessons from building it: (1) a `list[Model]` return is rendered as **one text block per item** (71 for a big diff), so return one wrapper model instead; (2) design tool output for tokens, e.g. changed lines as `"84-94"`, not 11 integers.
+
 Then add `changed_functions(base)`. It reuses `changed_lines` + `functions_in` from Week 3, so a host gets exact `file:start-end` units instead of raw diffs. Same logic, new consumer.
 
-**Mount it in Claude Code:**
+**Claude Code as the second host, cheapest first** (flags checked on Claude Code 2.1.334):
+
+Claude Code costs nothing per message on a subscription login and API credits on a Console or API-key login. Run `/status` to see which one you're on. Either way, debug for free first and spend model calls only on the one thing a free tool can't check: whether a model picks your tool from its description.
 
 ```bash
-claude mcp add repo-tools -e REPO_ROOT=$PWD -- uv run --directory week4 python -m reviewer.mcp_server
-# inside Claude Code: /mcp shows its status. Then ask: "what functions changed since HEAD~1?"
-# and try the prompt as a slash command: /mcp__repo-tools__review_diff
+# from the repo root. Inline config with your server only, no `claude mcp add` needed.
+MCP='{"mcpServers":{"repo-tools":{"command":"uv","args":["run","--directory","week4","python","-m","reviewer.mcp_server"],"env":{"REPO_ROOT":"'"$PWD"'"}}}}'
+
+# Step 0, $0: pytest with the in-memory Client + Inspector. Fix every protocol bug HERE.
+npx @modelcontextprotocol/inspector uv run --directory week4 python -m reviewer.mcp_server
+
+# Step 1, $0: does Claude Code's client connect and list everything? Opens the UI; don't send a message.
+claude --strict-mcp-config --mcp-config "$MCP"
+#   /mcp                -> connected, 2 tools, 1 resource template, 1 prompt
+#   type @repo-tools:   -> resource autocomplete
+#   type /mcp__         -> review_diff appears as a slash command. Then quit (Ctrl-C twice).
+
+# Step 2, about one model call: does the model pick YOUR tool from its description alone?
+claude -p "Which functions changed since HEAD~1? Answer in 3 bullets." \
+  --model haiku \
+  --strict-mcp-config --mcp-config "$MCP" \
+  --tools "" \
+  --allowedTools "mcp__repo-tools" \
+  --max-budget-usd 0.05 \
+  --no-session-persistence \
+  --output-format json          # the result JSON reports cost and token usage
 ```
 
-- **Scope:** `-s local` (the default) is private to you. `-s project` writes a shared `.mcp.json` into the repo, so never put secrets there.
-- **Cursor:** add the same `command` / `args` / `env` to `.cursor/mcp.json`.
-- **Debugging:** `npx @modelcontextprotocol/inspector uv run --directory week4 python -m reviewer.mcp_server` gives a web UI to call tools by hand.
+What each Step 2 flag saves:
+
+| Flag | Why |
+|---|---|
+| `--model haiku` | Cheapest model; tool picking is easy. |
+| `--strict-mcp-config` | Loads only `repo-tools`, not your other MCP servers, so fewer tool definitions are sent each turn. |
+| `--tools ""` | No built-in tools: fewer tokens, **and** the model can't quietly run `git diff` through Bash, which would make the test meaningless. |
+| `--allowedTools` | `-p` can't ask for permission, so pre-approve this server's tools only (`mcp__repo-tools` = all of its tools). Which one it picks, `changed_functions` or `git_diff`, tests your descriptions. |
+| `--max-budget-usd` | Hard stop if it loops. It only works with `-p`; on a subscription you don't pay per call anyway. |
+| One question, no follow-ups | Each extra turn resends the whole context. |
+
+If it answers without calling a repo-tools tool, picks `git_diff` when `changed_functions` fits better, or passes wrong arguments, fix the tool **description**, not the prompt. That's the lesson. Re-run Step 2 only after a description change.
+
+- **Even cheaper on an API-key login:** add `--bare` to skip CLAUDE.md files, hooks and memory, so fewer input tokens. `--bare` reads only `ANTHROPIC_API_KEY`, never a subscription login, so don't use it on a subscription.
+- **Keep it permanently** (optional): `claude mcp add repo-tools -e REPO_ROOT=$PWD -- uv run --directory week4 python -m reviewer.mcp_server`. `-s local` (the default) is private to you. `-s project` writes a shared `.mcp.json`, so never put secrets there.
+- **Cursor:** same `command` / `args` / `env` in `.cursor/mcp.json`.
 
 ### 1.5 Using MCP from *your* agent: the bridge ✅ (client side)
 
@@ -200,7 +235,7 @@ async with Client(server) as mcp:  # v2: one object replaces stdio_client + Clie
     result = {"type": "tool_result", "tool_use_id": tool_use_id, "content": text, "is_error": r.is_error}
 ```
 
-- **The child gets almost no environment:** pass what it needs via `env=`. Unlike your shell, it won't inherit `REPO_ROOT`.
+- **The child gets a minimal environment:** only `HOME, LOGNAME, PATH, SHELL, TERM, USER` (checked in the SDK's `get_default_environment`), merged with your `env=`. It won't inherit `REPO_ROOT` or your API keys unless you pass them.
 - **Testing:** `Client(mcp_server_object)` connects **in memory**, with no subprocess. Use it in pytest.
 - **Remote servers:** the Claude API also has an MCP connector for remote Streamable-HTTP servers, so it calls the server for you. *(Check the current docs before relying on it; it was a beta feature.)* Local stdio servers always need a bridge like this.
 
@@ -293,6 +328,16 @@ async def run_in_sandbox(workdir: Path, cmd: list[str], image="python:3.13-slim"
 | write `/work/out.txt` | OK, as uid 1000 |
 | `while True: pass` with `timeout=3` | `Run(-1, "timed out after 3s", True)`; `docker ps -a` shows nothing left over |
 | a failing assert | exit 1, last line `AssertionError: off by one` |
+
+**Built version** (`week4/src/reviewer/sandbox.py`, Docker 29.9): what changed from the snippet above, and why:
+
+| Change | Why |
+|---|---|
+| `--user $(id -u):$(id -g)` instead of `1000:1000` | still non-root; on Linux, files written to `/work` stay owned by you |
+| `/work` mounted **read-only** by default (`writable=True` to opt in) | the code under test can't rewrite the tests to pass |
+| `sh -c 'exec "$@" 2>&1'` + `PYTHONUNBUFFERED=1` | docker forwards stdout and stderr as two streams; merged on the host, a traceback landed *before* earlier prints and a test flaked. Merge inside the container. |
+| pytest baked into `reviewer-sandbox:py3.13` (`week4/sandbox/Dockerfile`) | phase 1 below; the run has no network to install it |
+| `pytest -p no:cacheprovider` | `/work` is read-only, so pytest must not write `.pytest_cache` |
 
 **Two-phase dependencies:** tests need the repo's dependencies, but the run has no network.
 

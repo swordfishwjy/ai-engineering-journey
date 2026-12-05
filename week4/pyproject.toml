@@ -1,0 +1,35 @@
+[project]
+name = "week4"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "swordfishwjy", email = "swordfishwjy@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "anthropic>=2.16.0",
+    "mcp>=2.3,<3",
+    "pydantic-settings>=2.16.4",
+    "week2",
+    "week3",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "reviewer"
+
+[tool.uv.sources]
+week3 = { path = "../week3", editable = true }
+week2 = { path = "../week2", editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -41,11 +41,19 @@ SEARCH_TOOL = {
     "strict": True,  # the API guarantees `input` matches the schema: no defensive parsing on our side
 }
 
-RunTool = Callable[[str, dict], Awaitable[str]]
+# Returns the tool_result content (str), or a dict of tool_result fields, e.g. {"content": ..., "is_error": True}
+RunTool = Callable[[str, dict], Awaitable[str | dict]]
+
+
+async def _tool_result(block, run_tool: RunTool) -> dict:
+    out = await run_tool(block.name, block.input)
+    return {"type": "tool_result", "tool_use_id": block.id, **({"content": out} if isinstance(out, str) else out)}
 
 
 # ---------------- the whole idea: ~30 lines ----------------
-async def react(client, model: str, system: str, q: str, run_tool: RunTool, max_steps: int = 4) -> str:
+async def react(
+    client, model: str, system: str, q: str, run_tool: RunTool, max_steps: int = 4, tools: list[dict] | None = None
+) -> str:
     messages = [{"role": "user", "content": q}]
     for step in range(1, max_steps + 1):
         last = step == max_steps
@@ -53,7 +61,7 @@ async def react(client, model: str, system: str, q: str, run_tool: RunTool, max_
             model=model,
             max_tokens=2048,
             system=system,
-            tools=[SEARCH_TOOL],
+            tools=tools or [SEARCH_TOOL],  # Week 4's MCP bridge passes the server's tools instead
             tool_choice={"type": "none"} if last else {"type": "auto"},  # budget spent: must answer now
             messages=messages,
         )
@@ -63,11 +71,7 @@ async def react(client, model: str, system: str, q: str, run_tool: RunTool, max_
         messages.append({"role": "assistant", "content": resp.content})
         if resp.stop_reason != "tool_use":  # "Thought" ended in an answer
             return "".join(b.text for b in resp.content if b.type == "text")
-        results = [  # "Action" -> "Observation"
-            {"type": "tool_result", "tool_use_id": b.id, "content": await run_tool(b.name, b.input)}
-            for b in resp.content
-            if b.type == "tool_use"
-        ]
+        results = [await _tool_result(b, run_tool) for b in resp.content if b.type == "tool_use"]  # Action -> Observation
         messages.append({"role": "user", "content": results})
     raise RuntimeError("unreachable: the last step has tool_choice=none")
 
