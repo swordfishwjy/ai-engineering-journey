@@ -1,8 +1,10 @@
-"""Ex3: a live UI for the review graph. FastAPI + SSE + one static HTML page (no build step, no LLM: $0).
+"""Ex3: a live UI for the review graph. FastAPI + SSE + one static HTML page (no build step).
 
-    uv run python -m reviewer.web          # → http://127.0.0.1:8004
+    uv run python -m reviewer.web                                   # this repo, fake LLM ($0) → http://127.0.0.1:8004
+    uv run python -m reviewer.web --real                            # Haiku (Week 3's cached, metered client)
+    uv run python -m reviewer.web --repo .cache/cases/pr1311 --base <fix sha> --real   # an eval case (evaluate prepare)
 
-    browser ── POST /runs {base, fake_blocking, ...} ─────────→ {thread_id}            (queues the input)
+    browser ── POST /runs {base} ───────────────────────────→ {thread_id}            (queues the input)
             ── GET  /runs/{id}/events  (EventSource) ────────→ graph.astream(input, thread, ["tasks","updates","custom"], v2)
             ◄─ SSE: task_start · task_end · custom · interrupt · end
             ── POST /runs/{id}/resume {approve, feedback} ──→ queues Command(resume=...)
@@ -37,9 +39,6 @@ CLIP = 4000  # chars per string in an event: the UI inspects, it doesn't need a 
 
 class StartRun(BaseModel):
     base: str = Field("HEAD~1", pattern=r"^[^-]")  # a leading "-" would be a git option (argument injection)
-    fake_blocking: bool = True  # stub security_scan reports a blocking finding → fix → approval
-    fail_tests: bool = False
-    delay: float = Field(0.6, ge=0, le=5)  # stub "work" per node, so you can watch it run
 
 
 class Resume(BaseModel):
@@ -82,13 +81,17 @@ def to_sse(part: dict) -> ServerSentEvent | None:
     return None
 
 
-def create_app(root: Path) -> FastAPI:
+def create_app(root: Path, llm=None, model: str = "fake", base: str = "HEAD~1") -> FastAPI:
+    if llm is None:
+        from .llm_nodes import FakeLLM
+
+        llm, model = FakeLLM(), "fake"
     app = FastAPI(title="review-ui")
     saver = InMemorySaver()  # one checkpointer, many threads (Sunday: AsyncPostgresSaver)
     runs: dict[str, Run] = {}
 
     def cfg(tid: str) -> dict:
-        return {"configurable": {"thread_id": tid}, "recursion_limit": 40}
+        return {"configurable": {"thread_id": tid}, "recursion_limit": 60}
 
     @app.get("/")
     async def index() -> FileResponse:
@@ -96,13 +99,14 @@ def create_app(root: Path) -> FastAPI:
 
     @app.get("/graph")
     async def graph_shape() -> dict:
-        g = build(root).get_graph()
-        return {"nodes": [n for n in g.nodes if not n.startswith("__")], "mermaid": g.draw_mermaid()}
+        g = build(root, llm, model=model).get_graph()
+        nodes = [n for n in g.nodes if not n.startswith("__")]
+        return {"nodes": nodes, "mermaid": g.draw_mermaid(), "repo": root.name, "llm": model, "base": base}
 
     @app.post("/runs")
     async def start(body: StartRun) -> dict:
         tid = uuid.uuid4().hex[:8]
-        graph = build(root, fake_blocking=body.fake_blocking, fail_tests=body.fail_tests, delay=body.delay, checkpointer=saver)
+        graph = build(root, llm, model=model, checkpointer=saver)
         runs[tid] = Run(graph, {"base": body.base})
         return {"thread_id": tid}
 
@@ -154,13 +158,30 @@ def _404(tid: str):
 
 
 def main() -> None:
+    import argparse
     import subprocess
 
     import uvicorn
 
-    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout
-    print("review UI → http://127.0.0.1:8004")
-    uvicorn.run(create_app(Path(root.strip())), host="127.0.0.1", port=8004, log_level="warning")  # localhost only
+    p = argparse.ArgumentParser()
+    p.add_argument("--repo", type=Path, help="git checkout to review (default: this repo)")
+    p.add_argument("--base", default="HEAD~1", help="default `diff against` shown in the page")
+    p.add_argument("--real", action="store_true", help="call Claude (default: fake LLM, $0)")
+    p.add_argument("--model", help="default: agent_model from settings (Haiku)")
+    a = p.parse_args()
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True, cwd=a.repo)
+    llm = model = None
+    if a.real:
+        from agents.config import get_settings
+        from agents.llm import Claude
+
+        s = get_settings()
+        llm, model = Claude(s), a.model or s.agent_model
+    app = create_app(Path(top.stdout.strip()), llm, model or "fake", a.base)
+    print(f"review UI → http://127.0.0.1:8004  (LLM: {model or 'fake'})")
+    uvicorn.run(app, host="127.0.0.1", port=8004, log_level="warning")  # localhost only
+    if llm:
+        print("tokens:\n" + llm.meter.report())
 
 
 if __name__ == "__main__":

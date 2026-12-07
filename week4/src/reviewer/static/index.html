@@ -58,10 +58,8 @@
   <body>
     <header>
       <h1>Code Review Agent · live run</h1>
-      <label>base <input id="base" type="text" value="HEAD~1" size="10" /></label>
-      <label><input id="fake_blocking" type="checkbox" checked /> fake blocking finding</label>
-      <label><input id="fail_tests" type="checkbox" /> tests fail</label>
-      <label>stub delay <input id="delay" type="number" value="0.6" min="0" max="5" step="0.1" />s</label>
+      <label>diff against <input id="base" type="text" value="HEAD~1" size="12" /></label>
+      <span id="setup" class="muted"></span>
       <button id="start" class="primary">Start run</button>
       <span id="status">idle</span>
     </header>
@@ -120,6 +118,8 @@
 
       async function loadGraph() {
         const g = await (await fetch("/graph")).json();
+        $("#setup").textContent = `repo ${g.repo} · LLM ${g.llm}`;
+        if (!threadId) $("#base").value = g.base;
         $("#nodes").replaceChildren(
           ...g.nodes.map((name) => {
             const li = el("li");
@@ -171,7 +171,8 @@
       function showApproval(value) {
         $("#approval").hidden = false;
         $("#blocking").replaceChildren(
-          el("div", `Proposal #${value.attempt}. Blocking findings:`, "muted"),
+          el("div", `Proposal #${value.attempt}: ${value.diagnosis}`),
+          el("div", "Blocking findings:", "muted"),
           ...value.blocking.map((f) => el("div", `${f.file}:${f.line} [${f.tool}] ${f.message}`)),
         );
         $("#patch").replaceChildren(
@@ -239,12 +240,7 @@
         $("#approval").hidden = $("#report-box").hidden = true;
         $("#detail").replaceChildren(el("span", "Click a node.", "muted"));
         await loadGraph();
-        const body = {
-          base: $("#base").value.trim(),
-          fake_blocking: $("#fake_blocking").checked,
-          fail_tests: $("#fail_tests").checked,
-          delay: Number($("#delay").value),
-        };
+        const body = { base: $("#base").value.trim() };
         const r = await fetch("/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
         if (!r.ok) return log(`start failed: ${r.status} ${await r.text()}`);
         threadId = (await r.json()).thread_id;

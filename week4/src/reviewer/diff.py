@@ -64,3 +64,23 @@ def functions_in(path: str, source: str, changed: list[int]) -> list[Fn]:
         )
         fn["changed"].append(ln)
     return list(by_fn.values())
+
+
+def hunks_for(diff: str, path: str, start: int, end: int) -> str:
+    """The `git diff -U0` hunks of `path` whose new-side lines overlap [start, end]: what a human reviewer
+    sees next to the function ("-" = before the PR, "+" = after). A pure deletion sits at its position."""
+    out: list[str] = []
+    cur, keep = None, False
+    for line in diff.splitlines():
+        if line.startswith("diff --git"):
+            cur, keep = None, False
+        elif line.startswith("+++ "):
+            cur = line[6:] if line.startswith("+++ b/") else None
+        elif cur == path and (m := HUNK.match(line)):
+            s, c = int(m[1]), int(m[2] if m[2] is not None else 1)
+            keep = s <= end and s + max(c, 1) - 1 >= start
+            if keep:
+                out.append(line)
+        elif cur == path and keep and line[:1] in "+-" and not line.startswith(("+++", "---")):
+            out.append(line)
+    return "\n".join(out)

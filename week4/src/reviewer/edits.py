@@ -5,6 +5,7 @@ they silently drop code and cost output tokens. Exact-once matching is checkable
 rejected with a message the model can act on (Claude's own text-editor tool works the same way).
 """
 
+import difflib
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
@@ -25,11 +26,13 @@ def is_test(path: str) -> bool:
     return p.name.startswith("test_") or p.name.endswith("_test.py") or p.name == "conftest.py" or "tests" in p.parts
 
 
-def apply_edits(root: Path, edits: list[Edit], protected: Callable[[str], bool] = is_test) -> list[str]:
-    """All-or-nothing: run every edit on in-memory copies; write files only if all succeed.
-    Returns the errors (empty list = applied). Later edits see earlier edits to the same file."""
+def plan_edits(
+    root: Path, edits: list[Edit], protected: Callable[[str], bool] = is_test
+) -> tuple[dict[Path, tuple[str, str]], list[str]]:
+    """Dry run: {file: (before, after)} and the errors. Nothing is written. Later edits see earlier
+    edits to the same file."""
     root = root.resolve()
-    files: dict[Path, str] = {}
+    files: dict[Path, tuple[str, str]] = {}
     errors: list[str] = []
     for i, e in enumerate(edits, 1):
         p = (root / e.path).resolve()
@@ -40,14 +43,32 @@ def apply_edits(root: Path, edits: list[Edit], protected: Callable[[str], bool] 
         elif p not in files and not p.is_file():
             errors.append(f"edit {i}: {e.path} does not exist")
         else:
-            text = files.setdefault(p, p.read_text())
+            before, text = files.get(p) or (p.read_text(),) * 2
             n = text.count(e.old) if e.old else 0
             if n == 1:
-                files[p] = text.replace(e.old, e.new, 1)
+                files[p] = (before, text.replace(e.old, e.new, 1))
             else:
                 hint = "copy it exactly, including indentation" if n == 0 else "include more surrounding lines"
                 errors.append(f"edit {i}: `old` appears {n} times in {e.path}, must be exactly once ({hint})")
+    return files, errors
+
+
+def apply_edits(root: Path, edits: list[Edit], protected: Callable[[str], bool] = is_test) -> list[str]:
+    """All-or-nothing: write files only if every edit succeeds. Returns the errors (empty = applied)."""
+    files, errors = plan_edits(root, edits, protected)
     if not errors:
-        for p, text in files.items():
-            p.write_text(text)
+        for p, (_, after) in files.items():
+            p.write_text(after)
     return errors
+
+
+def unified_patch(root: Path, files: dict[Path, tuple[str, str]]) -> str:
+    """What the human approves: a normal unified diff of the planned edits."""
+    root = root.resolve()
+    out = []
+    for p, (before, after) in files.items():
+        rel = str(p.relative_to(root))
+        out += difflib.unified_diff(
+            before.splitlines(keepends=True), after.splitlines(keepends=True), f"a/{rel}", f"b/{rel}", n=2
+        )
+    return "".join(out)

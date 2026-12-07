@@ -473,6 +473,21 @@ gh pr diff N --repo OWNER/REPO
 
 **Do 3–5 bugs and report the hit rate,** not one cherry-picked success. *(Speculation: expect the agent to flag ~half and fix fewer with Haiku. Sonnet should do better. The interesting result is the failure analysis.)* Keep the test file T out of the agent's context, or you're grading it on reading the answer.
 
+### 4.2b Built version (`week4/src/reviewer/graph.py`, `evaluate.py`)
+
+| Decision | Why |
+|---|---|
+| ruff + bandit run **before** the LLM, joined by a `triage` node (`add_edge([a, b], "triage")`) | each `logic_review` call gets the tool findings for its own lines: deterministic first, judgment second |
+| the review prompt = numbered function (`>` on changed lines) + its `-U0` hunks + tool findings | the "-" lines are what a human reviewer sees; without them the model can't tell what the PR changed |
+| **no PR title** in the eval | "Fix all_unique with a falsey key" *is* the answer |
+| bug checkout = the fix's **first parent** | the reverse diff reintroduces the bug, and the hidden test T doesn't exist there yet: no leak through the agent's own test runs |
+| `propose_fix` dry-runs the edits, one self-correction if `old` doesn't match | the human only ever sees a patch that applies |
+| `apply_and_test` = fresh copy of **tracked** files per try + edits → sandbox | no state between tries, nothing outside git (`.env`) reaches the container |
+| LLM findings outside their function are dropped and counted (`dropped`) | a hallucinated location is a measurable failure, like Week 2's citation check |
+| a wrong fix that passes the agent's own tests still scores "hidden T ✘" (a test proves it) | why the eval needs the maintainers' regression test |
+
+Dry run on pr1311 (fake LLM, $0): 1 changed function (`all_unique`, 33 lines), review prompt 1,638 chars, hidden test name in no prompt.
+
 ### 4.3 GitHub wiring: choose the lightest that's real
 
 | Option | What | Verdict |

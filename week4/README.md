@@ -46,6 +46,24 @@ click any node for its input/result per run, then **Reject with feedback** once 
 Things to notice: `logic_review ×N` runs in parallel; `human_approval` shows one run more than you'd expect
 (it re-runs from its start on resume); "tests fail" + approve twice shows the ≤2-tries give-up.
 
+## Ex4 Code Review Agent on real bugs (more-itertools)
+
+```bash
+uv run python -m reviewer.evaluate prepare 1311 1309 1270 1345   # $0: clone + bug checkouts in .cache/cases/
+uv run python -m reviewer.evaluate oracle 1311 1309 1270 1345    # $0 LLM, Docker: each case valid? (bug red, fix green)
+uv run python -m reviewer.evaluate run 1311 --fake --auto-approve  # $0 plumbing check: expect "hidden T ✘"
+uv run python -m reviewer.evaluate run 1311 1309 1270 1345          # Haiku, you approve each patch (~3 calls/case)
+uv run python -m reviewer.evaluate run 1311 1309 1270 1345 --auto-approve --model claude-sonnet-5-5  # final numbers
+uv run python -m reviewer.web --repo .cache/cases/pr1311 --base c0ede7fcd5 --real    # one case, in the live UI
+```
+
+| Case | Bug reintroduced | Hidden test(s) |
+|---|---|---|
+| pr1311 | `all_unique` ignores a falsey `key` (`if key` instead of `key is None`) | `test_falsey_key_is_honoured` |
+| pr1309 | `bucket` ignores a falsey `validator` | `test_falsey_validator_is_honoured` |
+| pr1270 | `constrained_batches` with non-positive limits | `test_max_count_one`, `test_nonpositive_max_count` |
+| pr1345 | `numeric_range` equality/hash above `sys.maxsize` | `test_eq_above_maxsize`, `test_hash_above_maxsize` |
+
 ## Files
 
 | File | What | Read first |
@@ -55,7 +73,10 @@ Things to notice: `logic_review ×N` runs in parallel; `human_approval` shows on
 | `sandbox.py` | `run_in_sandbox()`: hardened `docker run`, two-phase deps | the `args` list, `PROBE` |
 | `edits.py` | `str_replace` edits: exact-once, all-or-nothing, tests read-only | `apply_edits()` |
 | `fix_loop.py` | worktree → sandbox pytest → LLM edits → retry (≤ 2) | `fix_loop()`, `propose_fix()` |
-| `graph.py` | the review graph (Week 3 skeleton) + `custom` progress events | `build()` |
+| `graph.py` | the real review graph: host checks → LLM review → fix → approval → sandbox tests | the module docstring diagram, `build()` |
+| `checks.py` | ruff + bandit JSON → findings on changed lines only | `ruff_findings()` |
+| `llm_nodes.py` | the 2 LLM calls (review, fix) + `FakeLLM` | `REVIEWER`, `review_function()` |
+| `evaluate.py` | reverse-the-fix harness: cases, oracle, grading | module docstring, `run_case()` |
 | `web.py` + `static/index.html` | FastAPI SSE backend + one HTML page with `EventSource` | `to_sse()`, `events()` |
 | `diff.py` | diff → changed lines → enclosing functions (copied from Week 3) | `functions_in()` |
 | `tests/` | the server through a real MCP client; the bridge with a fake Claude | `test_resource_cannot_escape_the_repo` |
