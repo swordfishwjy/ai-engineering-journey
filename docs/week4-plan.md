@@ -409,6 +409,20 @@ async def events(thread_id: str, base: str = "HEAD~1") -> AsyncIterable[ServerSe
 
 **Done when:** a node list lights up as tasks start and finish, clicking a node shows its input and result, and the interrupt shows the diff with Approve / Reject + a feedback box.
 
+**Built version** (`week4/src/reviewer/web.py`, `static/index.html`, `graph.py`), checked on LangGraph 1.2.25 / FastAPI 0.165:
+
+| Decision | Why |
+|---|---|
+| `POST /runs` + `POST /runs/{id}/resume` queue the input; `GET /runs/{id}/events` only streams | `EventSource` can only GET and **auto-reconnects** when a stream ends; a GET that started runs would start a second run on every reconnect. The page closes the EventSource on `end`; a GET with nothing queued just sends `end`. |
+| Forward `tasks` start/finish + `custom`; from `updates` only `__interrupt__` | a task's finish `result` *is* the `updates` payload: sending both doubles the traffic |
+| GET with nothing queued but `state.next` set → `astream(None, ...)` | a closed tab cut the stream mid-run; `None` continues from the last checkpoint (Week 3's replay idea) |
+| One stream per run (`streaming` flag, set with **no `await`** between check and set; cleared in `finally`) | found on the live server: a 2nd GET during a run saw "mid-run" and called `astream(None)`, so both streams executed the whole graph (85 tasks each) on one thread. The first fix still had an `await` between check and set, which lets asyncio switch requests in between |
+| Strings clipped to 4,000 chars per event | a `HEAD~1` diff is 100+ KB; the UI inspects, it doesn't need it all |
+| Everything rendered with `textContent` | the diff and findings come from the code under review: untrusted, so `innerHTML` would be an XSS |
+| `base` must not start with `-`; server binds `127.0.0.1` | `base` reaches `git diff` (argument injection, again); the UI can trigger git and, from Saturday, the sandbox |
+
+Measured on a real uvicorn: dozens of parallel `logic_review` tasks start within ~0.3 s of each other; with a 0.5 s stub delay the pause at `human_approval` arrives at ~1.2 s, so events stream live, not at the end.
+
 **Observability, the wider view:** this UI *is* a trace viewer for one run. Week 5 adds Langfuse or Phoenix for traces across all runs (latency per node, cost per run).
 
 ---

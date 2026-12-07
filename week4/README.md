@@ -35,6 +35,17 @@ Needs Docker running. The first run builds `reviewer-sandbox:py3.13` (python:3.1
 | `uv run python -m reviewer.fix_loop` | Haiku fixes the planted bug (~2k-char prompt) | ≈1–2 Haiku calls, then cached |
 | `uv run python -m reviewer.fix_loop --impossible` | does Haiku try to edit the test? it's rejected either way | 2 Haiku calls |
 
+## Ex3 Live UI: run it
+
+```bash
+uv run python -m reviewer.web      # → http://127.0.0.1:8004 ($0: stub nodes, no LLM, no Docker)
+```
+
+Click **Start run** (defaults: base `HEAD~1`, fake blocking finding, 0.6 s stub delay). Watch the nodes light up,
+click any node for its input/result per run, then **Reject with feedback** once and **Approve**.
+Things to notice: `logic_review ×N` runs in parallel; `human_approval` shows one run more than you'd expect
+(it re-runs from its start on resume); "tests fail" + approve twice shows the ≤2-tries give-up.
+
 ## Files
 
 | File | What | Read first |
@@ -44,5 +55,7 @@ Needs Docker running. The first run builds `reviewer-sandbox:py3.13` (python:3.1
 | `sandbox.py` | `run_in_sandbox()`: hardened `docker run`, two-phase deps | the `args` list, `PROBE` |
 | `edits.py` | `str_replace` edits: exact-once, all-or-nothing, tests read-only | `apply_edits()` |
 | `fix_loop.py` | worktree → sandbox pytest → LLM edits → retry (≤ 2) | `fix_loop()`, `propose_fix()` |
+| `graph.py` | the review graph (Week 3 skeleton) + `custom` progress events | `build()` |
+| `web.py` + `static/index.html` | FastAPI SSE backend + one HTML page with `EventSource` | `to_sse()`, `events()` |
 | `diff.py` | diff → changed lines → enclosing functions (copied from Week 3) | `functions_in()` |
 | `tests/` | the server through a real MCP client; the bridge with a fake Claude | `test_resource_cannot_escape_the_repo` |

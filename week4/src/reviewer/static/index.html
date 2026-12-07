@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Review Run</title>
+    <style>
+      :root {
+        --bg: #f7f7f5; --panel: #fff; --text: #1d1d1b; --muted: #6b6b66; --line: #e3e3de;
+        --run: #2f6fed; --ok: #1f8a4c; --err: #c4352b; --wait: #b8740a; --add: #e6f4ea; --del: #fbe9e7;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #161615; --panel: #1f1f1d; --text: #ececea; --muted: #9a9a93; --line: #34342f;
+          --run: #6d9bff; --ok: #4cc27f; --err: #ff6b5e; --wait: #f0b047; --add: #183324; --del: #3a1d1a;
+        }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
+      header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+      header h1 { font-size: 16px; margin: 0 12px 0 0; }
+      header label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+      input[type="text"], input[type="number"], textarea { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+      input[type="number"] { width: 64px; }
+      button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+      button.primary { background: var(--run); border-color: var(--run); color: #fff; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      #status { margin-left: auto; color: var(--muted); }
+      main { display: grid; grid-template-columns: 260px 1fr; gap: 16px; padding: 16px; }
+      @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+      section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 8px; }
+      #nodes { list-style: none; margin: 0; padding: 0; }
+      #nodes li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+      #nodes li:hover, #nodes li.selected { background: var(--bg); }
+      .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
+      li.running .dot { background: var(--run); animation: pulse 0.8s infinite alternate; }
+      li.done .dot { background: var(--ok); }
+      li.error .dot { background: var(--err); }
+      li.waiting .dot { background: var(--wait); }
+      @keyframes pulse { to { opacity: 0.3; } }
+      .meta { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+      .right { display: grid; gap: 16px; min-width: 0; }
+      pre { margin: 0; padding: 8px; background: var(--bg); border-radius: 6px; overflow: auto; max-height: 320px; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }
+      .run { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+      .run h3 { font-size: 13px; margin: 0 0 6px; }
+      .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+      #approval { border-color: var(--wait); }
+      #approval textarea { width: 100%; min-height: 56px; margin: 8px 0; }
+      .add { background: var(--add); display: block; }
+      .del { background: var(--del); display: block; }
+      #log { max-height: 220px; }
+      .muted { color: var(--muted); }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Code Review Agent · live run</h1>
+      <label>base <input id="base" type="text" value="HEAD~1" size="10" /></label>
+      <label><input id="fake_blocking" type="checkbox" checked /> fake blocking finding</label>
+      <label><input id="fail_tests" type="checkbox" /> tests fail</label>
+      <label>stub delay <input id="delay" type="number" value="0.6" min="0" max="5" step="0.1" />s</label>
+      <button id="start" class="primary">Start run</button>
+      <span id="status">idle</span>
+    </header>
+    <main>
+      <section>
+        <h2>Nodes</h2>
+        <ul id="nodes"></ul>
+        <p class="muted" style="font-size: 12px">Click a node: its input and result for every run of it.</p>
+      </section>
+      <div class="right">
+        <section id="approval" hidden>
+          <h2>Waiting for your approval</h2>
+          <div id="blocking"></div>
+          <pre id="patch"></pre>
+          <textarea id="feedback" placeholder="Feedback for a revised patch (used when you reject)"></textarea>
+          <button id="approve" class="primary">Approve</button>
+          <button id="reject">Reject with feedback</button>
+        </section>
+        <section>
+          <h2 id="detail-title">Node detail</h2>
+          <div id="detail" class="muted">Start a run, then click a node.</div>
+        </section>
+        <section id="report-box" hidden>
+          <h2>Report</h2>
+          <pre id="report"></pre>
+        </section>
+        <section>
+          <h2>Event log</h2>
+          <pre id="log"></pre>
+        </section>
+      </div>
+    </main>
+    <script>
+      // Everything from the server goes in via textContent, never innerHTML: the diff and the
+      // findings come from the code under review, which is untrusted (an XSS in a review tool is real).
+      const $ = (s) => document.querySelector(s);
+      const tasks = new Map(); // task id → {name, input, triggers, result, error, t0, t1, interrupted}
+      let es = null;
+      let threadId = null;
+      let selected = null;
+      let t0 = 0;
+
+      function el(tag, text, cls) {
+        const e = document.createElement(tag);
+        if (text !== undefined) e.textContent = text;
+        if (cls) e.className = cls;
+        return e;
+      }
+      const json = (o) => JSON.stringify(o, null, 2);
+
+      function log(msg) {
+        const t = ((performance.now() - t0) / 1000).toFixed(2).padStart(6);
+        $("#log").textContent += `${t}s  ${msg}\n`;
+        $("#log").scrollTop = $("#log").scrollHeight;
+      }
+
+      async function loadGraph() {
+        const g = await (await fetch("/graph")).json();
+        $("#nodes").replaceChildren(
+          ...g.nodes.map((name) => {
+            const li = el("li");
+            li.dataset.node = name;
+            li.append(el("span", undefined, "dot"), el("span", name), el("span", "", "meta"));
+            li.onclick = () => select(name);
+            return li;
+          }),
+        );
+      }
+
+      function paint(name) {
+        const li = $(`#nodes li[data-node="${name}"]`);
+        if (!li) return;
+        const runs = [...tasks.values()].filter((t) => t.name === name);
+        const running = runs.filter((t) => t.t1 === undefined).length;
+        const last = runs.at(-1);
+        li.className = (name === selected ? "selected " : "") +
+          (running ? "running" : last?.error ? "error" : last?.interrupted ? "waiting" : runs.length ? "done" : "");
+        const ms = last?.t1 ? `${Math.round((last.t1 - last.t0) * 1000)} ms` : running ? "…" : "";
+        li.querySelector(".meta").textContent = runs.length > 1 ? `×${runs.length} ${ms}` : ms;
+        if (name === selected) select(name);
+      }
+
+      function select(name) {
+        selected = name;
+        document.querySelectorAll("#nodes li").forEach((li) => li.classList.toggle("selected", li.dataset.node === name));
+        const runs = [...tasks.values()].filter((t) => t.name === name);
+        $("#detail-title").textContent = `${name} · ${runs.length} run${runs.length === 1 ? "" : "s"}`;
+        if (!runs.length) return $("#detail").replaceChildren(el("span", "Not run yet.", "muted"));
+        $("#detail").replaceChildren(
+          ...runs.map((t, i) => {
+            const box = el("div", undefined, "run");
+            const dur = t.t1 ? `${Math.round((t.t1 - t.t0) * 1000)} ms` : "running…";
+            const flag = t.error ? " · ERROR" : t.interrupted ? " · paused at interrupt()" : "";
+            box.append(el("h3", `run ${i + 1} · ${dur}${flag} · triggered by ${t.triggers.join(", ")}`));
+            const cols = el("div", undefined, "cols");
+            const input = el("div");
+            input.append(el("div", "input", "muted"), el("pre", json(t.input)));
+            const out = el("div");
+            out.append(el("div", t.error ? "error" : "result (= the state update)", "muted"), el("pre", t.error ?? json(t.result ?? null)));
+            cols.append(input, out);
+            box.append(cols);
+            return box;
+          }),
+        );
+      }
+
+      function showApproval(value) {
+        $("#approval").hidden = false;
+        $("#blocking").replaceChildren(
+          el("div", `Proposal #${value.attempt}. Blocking findings:`, "muted"),
+          ...value.blocking.map((f) => el("div", `${f.file}:${f.line} [${f.tool}] ${f.message}`)),
+        );
+        $("#patch").replaceChildren(
+          ...value.patch.split("\n").map((line) =>
+            el("span", line + "\n", line.startsWith("+") && !line.startsWith("+++") ? "add"
+              : line.startsWith("-") && !line.startsWith("---") ? "del" : ""),
+          ),
+        );
+        $("#feedback").value = "";
+        $("#feedback").focus();
+      }
+
+      function listen() {
+        es = new EventSource(`/runs/${threadId}/events`);
+        $("#status").textContent = `running · thread ${threadId}`;
+        es.addEventListener("task_start", (e) => {
+          const d = JSON.parse(e.data);
+          tasks.set(d.id, { ...d, t0: d.t });
+          log(`▶ ${d.name}`);
+          paint(d.name);
+        });
+        es.addEventListener("task_end", (e) => {
+          const d = JSON.parse(e.data);
+          const t = tasks.get(d.id) ?? { name: d.name, triggers: [], t0: d.t };
+          Object.assign(t, { result: d.result, error: d.error, t1: d.t });
+          tasks.set(d.id, t);
+          log(`${d.error ? "✗" : "■"} ${d.name}${d.error ? `  ${d.error}` : ""}`);
+          paint(d.name);
+        });
+        es.addEventListener("custom", (e) => {
+          const d = JSON.parse(e.data);
+          log(`  · ${d.node}: ${d.msg}`);
+        });
+        es.addEventListener("interrupt", (e) => {
+          const [first] = JSON.parse(e.data);
+          for (const t of tasks.values()) if (t.name === "human_approval" && t.t1) t.interrupted = true;
+          paint("human_approval");
+          log("⏸ interrupt(): waiting for you");
+          showApproval(first.value);
+        });
+        es.addEventListener("run_error", (e) => log(`run error: ${e.data}`));
+        es.addEventListener("end", (e) => {
+          es.close(); // or EventSource reconnects and asks again
+          const d = JSON.parse(e.data);
+          $("#status").textContent = `${d.status} · thread ${threadId}`;
+          log(`end: ${d.status}${d.outcome ? ` (${d.outcome})` : ""}`);
+          if (d.report) {
+            $("#report-box").hidden = false;
+            $("#report").textContent = d.report;
+          }
+          $("#start").disabled = d.status === "waiting_for_approval";
+        });
+        es.onerror = () => {
+          if (es.readyState === EventSource.CLOSED) return;
+          log("connection lost; reload resumes from the last checkpoint");
+          es.close();
+        };
+      }
+
+      $("#start").onclick = async () => {
+        tasks.clear();
+        selected = null;
+        t0 = performance.now();
+        $("#log").textContent = "";
+        $("#approval").hidden = $("#report-box").hidden = true;
+        $("#detail").replaceChildren(el("span", "Click a node.", "muted"));
+        await loadGraph();
+        const body = {
+          base: $("#base").value.trim(),
+          fake_blocking: $("#fake_blocking").checked,
+          fail_tests: $("#fail_tests").checked,
+          delay: Number($("#delay").value),
+        };
+        const r = await fetch("/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        if (!r.ok) return log(`start failed: ${r.status} ${await r.text()}`);
+        threadId = (await r.json()).thread_id;
+        $("#start").disabled = true;
+        listen();
+      };
+
+      async function resume(approve) {
+        const feedback = $("#feedback").value.trim();
+        if (!approve && !feedback) return $("#feedback").focus();
+        const r = await fetch(`/runs/${threadId}/resume`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ approve, feedback }),
+        });
+        if (!r.ok) return log(`resume failed: ${r.status} ${await r.text()}`);
+        $("#approval").hidden = true;
+        log(approve ? "✔ approved" : `✎ rejected: ${feedback}`);
+        listen(); // same thread: continues from the checkpoint; human_approval re-runs from its start
+      }
+      $("#approve").onclick = () => resume(true);
+      $("#reject").onclick = () => resume(false);
+
+      loadGraph();
+    </script>
+  </body>
+</html>
