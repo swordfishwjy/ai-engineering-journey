@@ -59,7 +59,9 @@ def test_full_run_with_reject_then_approve(client):
     assert interrupt[0]["value"]["blocking"][0]["file"] == "pkg/app.py"
     assert first[-1] == ("end", {"status": "waiting_for_approval", "outcome": None, "report": None})
 
-    assert stream(client, tid)[-1][1]["status"] == "nothing queued"  # an EventSource reconnect can't re-run
+    again = stream(client, tid)  # a reload / EventSource reconnect: re-sends the question, runs nothing
+    assert [e for e, _ in again] == ["interrupt", "end"] and again[0][1] == interrupt
+    assert again[-1][1]["status"] == "waiting_for_approval"
 
     client.post(f"/runs/{tid}/resume", json={"approve": False, "feedback": "try again"})
     assert started(stream(client, tid)) == ["human_approval", "propose_fix", "human_approval"]  # re-runs from its start
@@ -73,7 +75,8 @@ def test_full_run_with_reject_then_approve(client):
 
 def test_guards(client):
     assert client.post("/runs", json={"base": "--output=/tmp/x"}).status_code == 422  # git option injection
-    assert client.post("/runs/nope/resume", json={"approve": True}).status_code == 404
+    assert client.post("/runs/nope/resume", json={"approve": True}).status_code == 422  # not a thread id
+    assert client.post("/runs/0123abcd/resume", json={"approve": True}).status_code == 404  # unknown thread
 
 
 class SlowLLM(FakeLLM):

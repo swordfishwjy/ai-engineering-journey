@@ -244,6 +244,7 @@
         const r = await fetch("/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
         if (!r.ok) return log(`start failed: ${r.status} ${await r.text()}`);
         threadId = (await r.json()).thread_id;
+        location.hash = `t-${threadId}`; // a reload, or a server restart, reattaches to this run
         $("#start").disabled = true;
         listen();
       };
@@ -264,7 +265,16 @@
       $("#approve").onclick = () => resume(true);
       $("#reject").onclick = () => resume(false);
 
-      loadGraph();
+      // #t-<id>: reattach. The server rebuilds the run from its Postgres checkpoint and
+      // re-sends a pending approval, so "approve tomorrow" works across restarts.
+      const saved = /^#t-([0-9a-f]{8})$/.exec(location.hash);
+      loadGraph().then(() => {
+        if (!saved) return;
+        threadId = saved[1];
+        t0 = performance.now();
+        log(`reattaching to thread ${threadId}`);
+        listen();
+      });
     </script>
   </body>
 </html>

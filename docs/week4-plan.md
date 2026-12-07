@@ -536,6 +536,20 @@ The app container must start sandbox containers. The options:
 
 Pick one and **write the trade-off in the README**. Reviewers notice.
 
+**Built version (option 4):**
+
+| Piece | What | Why |
+|---|---|---|
+| `week4/compose.yaml` | Postgres 17 only, `127.0.0.1:5433`, volume `checkpoints` | 5432 is Week 2's pgvector; 127.0.0.1 keeps it off the LAN |
+| `web.py serve()` | `AsyncPostgresSaver.from_conn_string` → `setup()` → `uvicorn.Server.serve()` in the same loop | the saver binds to the running event loop when created |
+| `web.py get_run()` | unknown thread id → `aget_tuple()` → rebuild the graph object; state comes from Postgres | `runs` is in memory; checkpoints are not |
+| `events()` | paused thread + nothing queued → re-send `interrupt`, then `end` | a reload or a restart shows the same proposal; nothing re-runs |
+| `index.html` | thread id in `#t-<id>`, reattach on load | "approve tomorrow" from the same URL |
+| `tests/test_postgres.py` | server #1 pauses → new app + new connection → resume → done | the restart, proved |
+| Not containerizing the app | host app + Postgres-only compose | docker.sock is root on the host, and `-v tmpdir:/work` would resolve on the host, not in the app container |
+
+So §5.3's Dockerfile is not used: the Week 2/3 editable `../` dependencies would also need a repo-root build context.
+
 ### 5.3 Dockerfile: the uv pattern
 
 ```dockerfile

@@ -1,0 +1,22 @@
+# Option 4 (docs/week4-plan.md §5.2): compose runs ONLY Postgres; the app runs on the host with uv.
+# The app still needs Docker for the per-test sandbox containers (reviewer-sandbox:py3.13).
+#   docker compose up -d --wait        # Postgres, healthy
+#   uv run python -m reviewer.web      # the UI on the host, checkpoints in Postgres
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: reviewer
+      POSTGRES_PASSWORD: reviewer # local-only dev credentials; the port is bound to 127.0.0.1
+      POSTGRES_DB: reviewer
+    ports:
+      - "127.0.0.1:5433:5432" # not 0.0.0.0: not reachable from your LAN; 5433: Week 2 owns 5432
+    volumes:
+      - checkpoints:/var/lib/postgresql/data # survives `docker compose down` (not `down -v`)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reviewer -d reviewer"]
+      interval: 2s
+      retries: 15
+
+volumes:
+  checkpoints:
