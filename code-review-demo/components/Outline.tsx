@@ -36,7 +36,11 @@ export function Outline() {
 				aria-label="Page outline"
 				className="sticky top-0 flex h-screen flex-col px-5 py-8"
 			>
-				<p className="mb-1 font-semibold text-slate-900">Code Review Agent</p>
+				<p className="mb-1 flex items-center gap-2 font-semibold text-slate-900">
+					{/* eslint-disable-next-line @next/next/no-img-element -- static SVG, nothing to optimize */}
+					<img src="/icon.svg" alt="" className="size-6" />
+					Code Review Agent
+				</p>
 				<p className="mb-6 text-xs text-slate-500">demo · replayed runs</p>
 				<ol className="space-y-1 text-sm">
 					{OUTLINE.map(({ id, label }, i) => (

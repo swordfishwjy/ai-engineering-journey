@@ -84,7 +84,9 @@ export default function Home() {
 						<p className="mb-2 font-mono text-sm text-slate-500">
 							LangGraph · Claude API · Docker · FastAPI · Postgres
 						</p>
-						<h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+						<h1 className="flex items-center gap-3 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+							{/* eslint-disable-next-line @next/next/no-img-element -- static SVG, nothing to optimize */}
+							<img src="/icon.svg" alt="" className="size-10 sm:size-12" />
 							Code Review Agent
 						</h1>
 						<p className="mt-4 max-w-3xl text-lg leading-8 text-slate-700">
