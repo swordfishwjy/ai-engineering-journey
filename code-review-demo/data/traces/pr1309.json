@@ -1,0 +1,813 @@
+{
+ "case": "pr1309",
+ "pr": 1309,
+ "pr_url": "https://github.com/more-itertools/more-itertools/pull/1309",
+ "repo": "more-itertools/more-itertools",
+ "fix_sha": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+ "bug_sha": "1ea82a711c69f590054987b5cb194157f8ce8ac4",
+ "src_files": [
+  "more_itertools/more.py"
+ ],
+ "hidden_tests": [
+  "test_falsey_validator_is_honoured"
+ ],
+ "pr_diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 9c56ab3..940b800 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1182,10 +1182,7 @@ class bucket:\n         self._it = iter(iterable)\n         self._key = key\n         self._cache = defaultdict(deque)\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)\n \n     def __contains__(self, value):\n         if not self._validator(value):\n",
+ "model": "claude-haiku-5-5",
+ "recorded_on": "2026-12-08",
+ "llm_calls": [
+  {
+   "kind": "review",
+   "function": "bucket.__init__",
+   "input_tokens": 1079,
+   "output_tokens": 321,
+   "generated_on": "2026-12-07"
+  },
+  {
+   "kind": "fix",
+   "function": null,
+   "input_tokens": 968,
+   "output_tokens": 157,
+   "generated_on": "2026-12-07"
+  }
+ ],
+ "usage": {
+  "input_tokens": 2047,
+  "output_tokens": 478
+ },
+ "row": {
+  "case": "pr1309",
+  "flagged": true,
+  "blocking": 1,
+  "dropped": 0,
+  "proposals": 1,
+  "agent tests": "pass",
+  "hidden T": "✔",
+  "full suite": "✔",
+  "outcome": "patch v1: tests pass"
+ },
+ "events": [
+  {
+   "event": "task_start",
+   "t": 0.002,
+   "data": {
+    "id": "01b6e2ec-16f7-dd8e-34f3-61c7e3305a64",
+    "name": "ingest",
+    "input": {
+     "base": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+     "context": "",
+     "findings": []
+    },
+    "triggers": [
+     "branch:to:ingest"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.026,
+   "data": {
+    "id": "01b6e2ec-16f7-dd8e-34f3-61c7e3305a64",
+    "name": "ingest",
+    "result": {
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 9c56ab3..940b800 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1185,4 +1185 @@ class bucket:\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex b3a9351..1fdf22a 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -1112,14 +1111,0 @@ class BucketTests(TestCase):\n-    def test_falsey_validator_is_honoured(self):\n-        # A falsey callable is still a valid validator and must not be\n-        # replaced by the default (see #1308).\n-        class AllowedKeys(set):\n-            def __call__(self, key):\n-                return key in self\n-\n-        allowed = AllowedKeys()\n-        self.assertFalse(allowed)  # Sanity: the validator itself is falsey\n-        D = mi.bucket(iter([10, 20, 11, 21]), key=lambda x: x, validator=allowed)\n-        self.assertEqual(list(D[10]), [])\n-        self.assertNotIn(10, D)\n-        self.assertEqual(set(D), set())\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     },
+     "context": ""
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.027,
+   "data": {
+    "id": "0f185420-5b5c-c92c-5f04-a9f0ca77b4a9",
+    "name": "parse_ast",
+    "input": {
+     "base": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 9c56ab3..940b800 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1185,4 +1185 @@ class bucket:\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex b3a9351..1fdf22a 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -1112,14 +1111,0 @@ class BucketTests(TestCase):\n-    def test_falsey_validator_is_honoured(self):\n-        # A falsey callable is still a valid validator and must not be\n-        # replaced by the default (see #1308).\n-        class AllowedKeys(set):\n-            def __call__(self, key):\n-                return key in self\n-\n-        allowed = AllowedKeys()\n-        self.assertFalse(allowed)  # Sanity: the validator itself is falsey\n-        D = mi.bucket(iter([10, 20, 11, 21]), key=lambda x: x, validator=allowed)\n-        self.assertEqual(list(D[10]), [])\n-        self.assertNotIn(10, D)\n-        self.assertEqual(set(D), set())\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     },
+     "findings": []
+    },
+    "triggers": [
+     "branch:to:parse_ast"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.057,
+   "data": {
+    "id": "0f185420-5b5c-c92c-5f04-a9f0ca77b4a9",
+    "name": "parse_ast",
+    "result": {
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "bucket.__init__",
+       "start": 1181,
+       "end": 1185,
+       "changed": [
+        1185
+       ],
+       "source": "    def __init__(self, iterable, key, validator=None):\n        self._it = iter(iterable)\n        self._key = key\n        self._cache = defaultdict(deque)\n        self._validator = validator or (lambda x: True)"
+      }
+     ],
+     "findings": []
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.057,
+   "data": {
+    "id": "2bbc95a4-48d7-4b0a-d650-94c54e5f3edb",
+    "name": "static_check",
+    "input": {
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     }
+    },
+    "triggers": [
+     "__pregel_push"
+    ]
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.058,
+   "data": {
+    "id": "e2c8001f-09b4-79a7-2afb-63df1cc774d1",
+    "name": "security_scan",
+    "input": {
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     }
+    },
+    "triggers": [
+     "__pregel_push"
+    ]
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.068,
+   "data": {
+    "node": "static_check",
+    "msg": "ruff on 1 file(s)"
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.068,
+   "data": {
+    "node": "security_scan",
+    "msg": "bandit on 1 file(s)"
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.172,
+   "data": {
+    "id": "2bbc95a4-48d7-4b0a-d650-94c54e5f3edb",
+    "name": "static_check",
+    "result": {
+     "findings": []
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.326,
+   "data": {
+    "id": "e2c8001f-09b4-79a7-2afb-63df1cc774d1",
+    "name": "security_scan",
+    "result": {
+     "findings": []
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.327,
+   "data": {
+    "id": "36f8af30-eb29-7f10-7e6f-bb3b4c034656",
+    "name": "triage",
+    "input": {
+     "base": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 9c56ab3..940b800 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1185,4 +1185 @@ class bucket:\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex b3a9351..1fdf22a 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -1112,14 +1111,0 @@ class BucketTests(TestCase):\n-    def test_falsey_validator_is_honoured(self):\n-        # A falsey callable is still a valid validator and must not be\n-        # replaced by the default (see #1308).\n-        class AllowedKeys(set):\n-            def __call__(self, key):\n-                return key in self\n-\n-        allowed = AllowedKeys()\n-        self.assertFalse(allowed)  # Sanity: the validator itself is falsey\n-        D = mi.bucket(iter([10, 20, 11, 21]), key=lambda x: x, validator=allowed)\n-        self.assertEqual(list(D[10]), [])\n-        self.assertNotIn(10, D)\n-        self.assertEqual(set(D), set())\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "bucket.__init__",
+       "start": 1181,
+       "end": 1185,
+       "changed": [
+        1185
+       ],
+       "source": "    def __init__(self, iterable, key, validator=None):\n        self._it = iter(iterable)\n        self._key = key\n        self._cache = defaultdict(deque)\n        self._validator = validator or (lambda x: True)"
+      }
+     ],
+     "findings": []
+    },
+    "triggers": [
+     "branch:to:triage",
+     "join:static_check+security_scan:triage"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.327,
+   "data": {
+    "id": "36f8af30-eb29-7f10-7e6f-bb3b4c034656",
+    "name": "triage",
+    "result": {},
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.328,
+   "data": {
+    "id": "730467d3-b323-1920-6acb-59c8ddce3294",
+    "name": "logic_review",
+    "input": {
+     "fn": {
+      "file": "more_itertools/more.py",
+      "name": "bucket.__init__",
+      "start": 1181,
+      "end": 1185,
+      "changed": [
+       1185
+      ],
+      "source": "    def __init__(self, iterable, key, validator=None):\n        self._it = iter(iterable)\n        self._key = key\n        self._cache = defaultdict(deque)\n        self._validator = validator or (lambda x: True)"
+     },
+     "hunks": "@@ -1185,4 +1185 @@ class bucket:\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)",
+     "static": [],
+     "context": ""
+    },
+    "triggers": [
+     "__pregel_push"
+    ]
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.329,
+   "data": {
+    "node": "logic_review",
+    "msg": "LLM reviewing bucket.__init__ (more_itertools/more.py:1181)"
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.329,
+   "data": {
+    "id": "730467d3-b323-1920-6acb-59c8ddce3294",
+    "name": "logic_review",
+    "result": {
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ]
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.33,
+   "data": {
+    "id": "2e6de451-8651-f079-b467-e45197842a86",
+    "name": "aggregate",
+    "input": {
+     "base": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 9c56ab3..940b800 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1185,4 +1185 @@ class bucket:\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex b3a9351..1fdf22a 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -1112,14 +1111,0 @@ class BucketTests(TestCase):\n-    def test_falsey_validator_is_honoured(self):\n-        # A falsey callable is still a valid validator and must not be\n-        # replaced by the default (see #1308).\n-        class AllowedKeys(set):\n-            def __call__(self, key):\n-                return key in self\n-\n-        allowed = AllowedKeys()\n-        self.assertFalse(allowed)  # Sanity: the validator itself is falsey\n-        D = mi.bucket(iter([10, 20, 11, 21]), key=lambda x: x, validator=allowed)\n-        self.assertEqual(list(D[10]), [])\n-        self.assertNotIn(10, D)\n-        self.assertEqual(set(D), set())\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "bucket.__init__",
+       "start": 1181,
+       "end": 1185,
+       "changed": [
+        1185
+       ],
+       "source": "    def __init__(self, iterable, key, validator=None):\n        self._it = iter(iterable)\n        self._key = key\n        self._cache = defaultdict(deque)\n        self._validator = validator or (lambda x: True)"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ]
+    },
+    "triggers": [
+     "branch:to:aggregate"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.33,
+   "data": {
+    "id": "2e6de451-8651-f079-b467-e45197842a86",
+    "name": "aggregate",
+    "result": {
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "dropped": 0
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.33,
+   "data": {
+    "id": "9856e2b2-b115-4f3b-f2ea-2166ecf9ab4a",
+    "name": "propose_fix",
+    "input": {
+     "base": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 9c56ab3..940b800 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1185,4 +1185 @@ class bucket:\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex b3a9351..1fdf22a 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -1112,14 +1111,0 @@ class BucketTests(TestCase):\n-    def test_falsey_validator_is_honoured(self):\n-        # A falsey callable is still a valid validator and must not be\n-        # replaced by the default (see #1308).\n-        class AllowedKeys(set):\n-            def __call__(self, key):\n-                return key in self\n-\n-        allowed = AllowedKeys()\n-        self.assertFalse(allowed)  # Sanity: the validator itself is falsey\n-        D = mi.bucket(iter([10, 20, 11, 21]), key=lambda x: x, validator=allowed)\n-        self.assertEqual(list(D[10]), [])\n-        self.assertNotIn(10, D)\n-        self.assertEqual(set(D), set())\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "bucket.__init__",
+       "start": 1181,
+       "end": 1185,
+       "changed": [
+        1185
+       ],
+       "source": "    def __init__(self, iterable, key, validator=None):\n        self._it = iter(iterable)\n        self._key = key\n        self._cache = defaultdict(deque)\n        self._validator = validator or (lambda x: True)"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "dropped": 0
+    },
+    "triggers": [
+     "branch:to:propose_fix"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.337,
+   "data": {
+    "id": "9856e2b2-b115-4f3b-f2ea-2166ecf9ab4a",
+    "name": "propose_fix",
+    "result": {
+     "edits": [
+      {
+       "path": "more_itertools/more.py",
+       "old": "        self._validator = validator or (lambda x: True)",
+       "new": "        self._validator = validator if validator is not None else (lambda x: True)"
+      }
+     ],
+     "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1183,5 +1183,5 @@\n         self._key = key\n         self._cache = defaultdict(deque)\n-        self._validator = validator or (lambda x: True)\n+        self._validator = validator if validator is not None else (lambda x: True)\n \n     def __contains__(self, value):\n",
+     "diagnosis": "The constructor uses `validator or (lambda x: True)`, which treats any falsey validator (such as an empty set subclass with __call__) as absent, so it is replaced by an always-True lambda instead of only when validator is None.",
+     "attempts": 1
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.337,
+   "data": {
+    "id": "d51ad968-5de6-ae4c-6a09-ff1321a70be5",
+    "name": "human_approval",
+    "input": {
+     "base": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 9c56ab3..940b800 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1185,4 +1185 @@ class bucket:\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex b3a9351..1fdf22a 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -1112,14 +1111,0 @@ class BucketTests(TestCase):\n-    def test_falsey_validator_is_honoured(self):\n-        # A falsey callable is still a valid validator and must not be\n-        # replaced by the default (see #1308).\n-        class AllowedKeys(set):\n-            def __call__(self, key):\n-                return key in self\n-\n-        allowed = AllowedKeys()\n-        self.assertFalse(allowed)  # Sanity: the validator itself is falsey\n-        D = mi.bucket(iter([10, 20, 11, 21]), key=lambda x: x, validator=allowed)\n-        self.assertEqual(list(D[10]), [])\n-        self.assertNotIn(10, D)\n-        self.assertEqual(set(D), set())\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "bucket.__init__",
+       "start": 1181,
+       "end": 1185,
+       "changed": [
+        1185
+       ],
+       "source": "    def __init__(self, iterable, key, validator=None):\n        self._it = iter(iterable)\n        self._key = key\n        self._cache = defaultdict(deque)\n        self._validator = validator or (lambda x: True)"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "dropped": 0,
+     "edits": [
+      {
+       "path": "more_itertools/more.py",
+       "old": "        self._validator = validator or (lambda x: True)",
+       "new": "        self._validator = validator if validator is not None else (lambda x: True)"
+      }
+     ],
+     "diagnosis": "The constructor uses `validator or (lambda x: True)`, which treats any falsey validator (such as an empty set subclass with __call__) as absent, so it is replaced by an always-True lambda instead of only when validator is None.",
+     "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1183,5 +1183,5 @@\n         self._key = key\n         self._cache = defaultdict(deque)\n-        self._validator = validator or (lambda x: True)\n+        self._validator = validator if validator is not None else (lambda x: True)\n \n     def __contains__(self, value):\n",
+     "attempts": 1
+    },
+    "triggers": [
+     "branch:to:human_approval"
+    ]
+   }
+  },
+  {
+   "event": "interrupt",
+   "t": 0.337,
+   "data": [
+    {
+     "id": "ead7af3a6beadf764f9c1901f8333c59",
+     "value": {
+      "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1183,5 +1183,5 @@\n         self._key = key\n         self._cache = defaultdict(deque)\n-        self._validator = validator or (lambda x: True)\n+        self._validator = validator if validator is not None else (lambda x: True)\n \n     def __contains__(self, value):\n",
+      "diagnosis": "The constructor uses `validator or (lambda x: True)`, which treats any falsey validator (such as an empty set subclass with __call__) as absent, so it is replaced by an always-True lambda instead of only when validator is None.",
+      "attempt": 1,
+      "blocking": [
+       {
+        "file": "more_itertools/more.py",
+        "line": 1185,
+        "severity": "blocking",
+        "tool": "llm",
+        "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "event": "task_end",
+   "t": 0.337,
+   "data": {
+    "id": "d51ad968-5de6-ae4c-6a09-ff1321a70be5",
+    "name": "human_approval",
+    "result": {},
+    "error": null
+   }
+  },
+  {
+   "event": "approve",
+   "t": 0.338,
+   "data": {
+    "approve": true
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.338,
+   "data": {
+    "id": "d51ad968-5de6-ae4c-6a09-ff1321a70be5",
+    "name": "human_approval",
+    "input": {
+     "base": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 9c56ab3..940b800 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1185,4 +1185 @@ class bucket:\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex b3a9351..1fdf22a 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -1112,14 +1111,0 @@ class BucketTests(TestCase):\n-    def test_falsey_validator_is_honoured(self):\n-        # A falsey callable is still a valid validator and must not be\n-        # replaced by the default (see #1308).\n-        class AllowedKeys(set):\n-            def __call__(self, key):\n-                return key in self\n-\n-        allowed = AllowedKeys()\n-        self.assertFalse(allowed)  # Sanity: the validator itself is falsey\n-        D = mi.bucket(iter([10, 20, 11, 21]), key=lambda x: x, validator=allowed)\n-        self.assertEqual(list(D[10]), [])\n-        self.assertNotIn(10, D)\n-        self.assertEqual(set(D), set())\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "bucket.__init__",
+       "start": 1181,
+       "end": 1185,
+       "changed": [
+        1185
+       ],
+       "source": "    def __init__(self, iterable, key, validator=None):\n        self._it = iter(iterable)\n        self._key = key\n        self._cache = defaultdict(deque)\n        self._validator = validator or (lambda x: True)"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "dropped": 0,
+     "edits": [
+      {
+       "path": "more_itertools/more.py",
+       "old": "        self._validator = validator or (lambda x: True)",
+       "new": "        self._validator = validator if validator is not None else (lambda x: True)"
+      }
+     ],
+     "diagnosis": "The constructor uses `validator or (lambda x: True)`, which treats any falsey validator (such as an empty set subclass with __call__) as absent, so it is replaced by an always-True lambda instead of only when validator is None.",
+     "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1183,5 +1183,5 @@\n         self._key = key\n         self._cache = defaultdict(deque)\n-        self._validator = validator or (lambda x: True)\n+        self._validator = validator if validator is not None else (lambda x: True)\n \n     def __contains__(self, value):\n",
+     "attempts": 1
+    },
+    "triggers": [
+     "branch:to:human_approval"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.338,
+   "data": {
+    "id": "d51ad968-5de6-ae4c-6a09-ff1321a70be5",
+    "name": "human_approval",
+    "result": {
+     "feedback": "",
+     "test_output": ""
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.339,
+   "data": {
+    "id": "2d4ed619-2813-4cba-b4bf-580a06a03965",
+    "name": "apply_and_test",
+    "input": {
+     "base": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 9c56ab3..940b800 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1185,4 +1185 @@ class bucket:\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex b3a9351..1fdf22a 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -1112,14 +1111,0 @@ class BucketTests(TestCase):\n-    def test_falsey_validator_is_honoured(self):\n-        # A falsey callable is still a valid validator and must not be\n-        # replaced by the default (see #1308).\n-        class AllowedKeys(set):\n-            def __call__(self, key):\n-                return key in self\n-\n-        allowed = AllowedKeys()\n-        self.assertFalse(allowed)  # Sanity: the validator itself is falsey\n-        D = mi.bucket(iter([10, 20, 11, 21]), key=lambda x: x, validator=allowed)\n-        self.assertEqual(list(D[10]), [])\n-        self.assertNotIn(10, D)\n-        self.assertEqual(set(D), set())\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "bucket.__init__",
+       "start": 1181,
+       "end": 1185,
+       "changed": [
+        1185
+       ],
+       "source": "    def __init__(self, iterable, key, validator=None):\n        self._it = iter(iterable)\n        self._key = key\n        self._cache = defaultdict(deque)\n        self._validator = validator or (lambda x: True)"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "dropped": 0,
+     "edits": [
+      {
+       "path": "more_itertools/more.py",
+       "old": "        self._validator = validator or (lambda x: True)",
+       "new": "        self._validator = validator if validator is not None else (lambda x: True)"
+      }
+     ],
+     "diagnosis": "The constructor uses `validator or (lambda x: True)`, which treats any falsey validator (such as an empty set subclass with __call__) as absent, so it is replaced by an always-True lambda instead of only when validator is None.",
+     "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1183,5 +1183,5 @@\n         self._key = key\n         self._cache = defaultdict(deque)\n-        self._validator = validator or (lambda x: True)\n+        self._validator = validator if validator is not None else (lambda x: True)\n \n     def __contains__(self, value):\n",
+     "feedback": "",
+     "attempts": 1,
+     "test_output": ""
+    },
+    "triggers": [
+     "branch:to:apply_and_test"
+    ]
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.368,
+   "data": {
+    "node": "apply_and_test",
+    "msg": "try 1: pytest in sandbox (no network, read-only)…"
+   }
+  },
+  {
+   "event": "custom",
+   "t": 10.15,
+   "data": {
+    "node": "apply_and_test",
+    "msg": "pytest: GREEN"
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 10.151,
+   "data": {
+    "id": "2d4ed619-2813-4cba-b4bf-580a06a03965",
+    "name": "apply_and_test",
+    "result": {
+     "tries": 1,
+     "test_result": "pass",
+     "test_output": ""
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 10.152,
+   "data": {
+    "id": "d07480a0-fbdd-efe6-3060-4dec10cb2386",
+    "name": "report",
+    "input": {
+     "base": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 9c56ab3..940b800 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1185,4 +1185 @@ class bucket:\n-        # Use ``is None`` rather than truthiness: a valid validator may be a\n-        # callable object that is falsey (e.g. an empty ``set`` subclass with\n-        # ``__call__``), and ``validator or ...`` would silently replace it.\n-        self._validator = (lambda x: True) if validator is None else validator\n+        self._validator = validator or (lambda x: True)\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex b3a9351..1fdf22a 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -1112,14 +1111,0 @@ class BucketTests(TestCase):\n-    def test_falsey_validator_is_honoured(self):\n-        # A falsey callable is still a valid validator and must not be\n-        # replaced by the default (see #1308).\n-        class AllowedKeys(set):\n-            def __call__(self, key):\n-                return key in self\n-\n-        allowed = AllowedKeys()\n-        self.assertFalse(allowed)  # Sanity: the validator itself is falsey\n-        D = mi.bucket(iter([10, 20, 11, 21]), key=lambda x: x, validator=allowed)\n-        self.assertEqual(list(D[10]), [])\n-        self.assertNotIn(10, D)\n-        self.assertEqual(set(D), set())\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       1185
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "bucket.__init__",
+       "start": 1181,
+       "end": 1185,
+       "changed": [
+        1185
+       ],
+       "source": "    def __init__(self, iterable, key, validator=None):\n        self._it = iter(iterable)\n        self._key = key\n        self._cache = defaultdict(deque)\n        self._validator = validator or (lambda x: True)"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 1185,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "`validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this."
+      }
+     ],
+     "dropped": 0,
+     "edits": [
+      {
+       "path": "more_itertools/more.py",
+       "old": "        self._validator = validator or (lambda x: True)",
+       "new": "        self._validator = validator if validator is not None else (lambda x: True)"
+      }
+     ],
+     "diagnosis": "The constructor uses `validator or (lambda x: True)`, which treats any falsey validator (such as an empty set subclass with __call__) as absent, so it is replaced by an always-True lambda instead of only when validator is None.",
+     "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1183,5 +1183,5 @@\n         self._key = key\n         self._cache = defaultdict(deque)\n-        self._validator = validator or (lambda x: True)\n+        self._validator = validator if validator is not None else (lambda x: True)\n \n     def __contains__(self, value):\n",
+     "feedback": "",
+     "attempts": 1,
+     "tries": 1,
+     "test_result": "pass",
+     "test_output": ""
+    },
+    "triggers": [
+     "branch:to:report"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 10.152,
+   "data": {
+    "id": "d07480a0-fbdd-efe6-3060-4dec10cb2386",
+    "name": "report",
+    "result": {
+     "outcome": "patch v1: tests pass",
+     "report": "## Review (patch v1: tests pass)\n- **blocking** `more_itertools/more.py:1185` [llm] `validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this.\n\n### Applied patch\n```diff\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1183,5 +1183,5 @@\n         self._key = key\n         self._cache = defaultdict(deque)\n-        self._validator = validator or (lambda x: True)\n+        self._validator = validator if validator is not None else (lambda x: True)\n \n     def __contains__(self, value):\n\n```"
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "end",
+   "t": 10.153,
+   "data": {
+    "status": "done",
+    "outcome": "patch v1: tests pass",
+    "report": "## Review (patch v1: tests pass)\n- **blocking** `more_itertools/more.py:1185` [llm] `validator or (lambda x: True)` replaces any falsey validator, not just None. For example, a callable object that is falsey, such as an empty `set` subclass with `__call__` (`class V(set): def __call__(self, x): return x in self`) passed as `V()`, gets swapped for an always-True lambda. Items that should be rejected by the validator are then accepted. The original `is None` check avoided this.\n\n### Applied patch\n```diff\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -1183,5 +1183,5 @@\n         self._key = key\n         self._cache = defaultdict(deque)\n-        self._validator = validator or (lambda x: True)\n+        self._validator = validator if validator is not None else (lambda x: True)\n \n     def __contains__(self, value):\n\n```"
+   }
+  },
+  {
+   "event": "grade",
+   "t": 19.7,
+   "data": {
+    "hidden_tests": [
+     "test_falsey_validator_is_honoured"
+    ],
+    "hidden_failed": [],
+    "hidden_green": true,
+    "full_suite_green": true,
+    "output": "................................................................... [  8%]\n........................................................... [ 16%]\n............................................................................................................. [ 30%]\n....................................................................................................................................................... [ 50%]\n.................................... [ 54%]\n............................................................ [ 62%]\n................................................................................ [ 73%]\n........................................................................ [ 82%]\n............................................ [ 88%]\n..........................................................................................                                                               [100%]\n768 passed, 21202 subtests passed in 8.70s"
+   }
+  }
+ ]
+}

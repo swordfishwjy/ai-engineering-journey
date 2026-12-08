@@ -1,0 +1,436 @@
+{
+ "case": "pr1270",
+ "pr": 1270,
+ "pr_url": "https://github.com/more-itertools/more-itertools/pull/1270",
+ "repo": "more-itertools/more-itertools",
+ "fix_sha": "cd47ab22e88241688ddc45f0c9e925ea3f50329d",
+ "bug_sha": "aaa9b5581f5f62b3d9dfb95bde609b7b0b486d5b",
+ "src_files": [
+  "more_itertools/more.py"
+ ],
+ "hidden_tests": [
+  "test_max_count_one",
+  "test_nonpositive_max_count"
+ ],
+ "pr_diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex d435c2e..7e9d299 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4938,7 +4938,7 @@ def constrained_batches(\n     [(b'12345', b'123'), (b'12345678', b'1', b'1'), (b'12', b'1')]\n \n     If a *max_count* is supplied, the number of items per batch is also\n-    limited. It must be greater than zero:\n+    limited:\n \n     >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n     >>> list(constrained_batches(iterable, 10, max_count = 2))\n@@ -4952,8 +4952,6 @@ def constrained_batches(\n     \"\"\"\n     if max_size <= 0:\n         raise ValueError('maximum size must be greater than zero')\n-    if max_count is not None and max_count <= 0:\n-        raise ValueError('maximum count must be greater than zero')\n \n     batch = []\n     batch_size = 0\n",
+ "model": "claude-haiku-5-5",
+ "recorded_on": "2026-12-08",
+ "llm_calls": [
+  {
+   "kind": "review",
+   "function": "constrained_batches",
+   "input_tokens": 1770,
+   "output_tokens": 646,
+   "generated_on": "2026-12-07"
+  }
+ ],
+ "usage": {
+  "input_tokens": 1770,
+  "output_tokens": 646
+ },
+ "row": {
+  "case": "pr1270",
+  "flagged": false,
+  "blocking": 0,
+  "dropped": 0,
+  "proposals": 0,
+  "agent tests": "-",
+  "hidden T": "✘",
+  "full suite": "✘",
+  "outcome": "no blocking findings"
+ },
+ "events": [
+  {
+   "event": "task_start",
+   "t": 0.002,
+   "data": {
+    "id": "d40bb743-8529-5409-95fc-036eec107fa4",
+    "name": "ingest",
+    "input": {
+     "base": "cd47ab22e88241688ddc45f0c9e925ea3f50329d",
+     "context": "",
+     "findings": []
+    },
+    "triggers": [
+     "branch:to:ingest"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.027,
+   "data": {
+    "id": "d40bb743-8529-5409-95fc-036eec107fa4",
+    "name": "ingest",
+    "result": {
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex d435c2e..7e9d299 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4941 +4941 @@ def constrained_batches(\n-    limited. It must be greater than zero:\n+    limited:\n@@ -4955,2 +4954,0 @@ def constrained_batches(\n-    if max_count is not None and max_count <= 0:\n-        raise ValueError('maximum count must be greater than zero')\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex cc412ff..38345a0 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -6120,17 +6119,0 @@ class ConstrainedBatchesTests(TestCase):\n-    def test_max_count_one(self):\n-        self.assertEqual(\n-            list(mi.constrained_batches(['', 'a', ''], 10, max_count=1)),\n-            [('',), ('a',), ('',)],\n-        )\n-\n-    def test_nonpositive_max_count(self):\n-        for max_count in (0, -1):\n-            for items in ([], ['a', 'b']):\n-                with self.subTest(max_count=max_count, items=items):\n-                    source = iter(items)\n-                    with self.assertRaisesRegex(\n-                        ValueError, 'maximum count must be greater than zero'\n-                    ):\n-                        list(mi.constrained_batches(source, 10, max_count))\n-                    self.assertEqual(list(source), items)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4941
+      ]
+     },
+     "context": ""
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.027,
+   "data": {
+    "id": "63023bfe-476b-bf5b-db05-d84fde68368c",
+    "name": "parse_ast",
+    "input": {
+     "base": "cd47ab22e88241688ddc45f0c9e925ea3f50329d",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex d435c2e..7e9d299 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4941 +4941 @@ def constrained_batches(\n-    limited. It must be greater than zero:\n+    limited:\n@@ -4955,2 +4954,0 @@ def constrained_batches(\n-    if max_count is not None and max_count <= 0:\n-        raise ValueError('maximum count must be greater than zero')\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex cc412ff..38345a0 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -6120,17 +6119,0 @@ class ConstrainedBatchesTests(TestCase):\n-    def test_max_count_one(self):\n-        self.assertEqual(\n-            list(mi.constrained_batches(['', 'a', ''], 10, max_count=1)),\n-            [('',), ('a',), ('',)],\n-        )\n-\n-    def test_nonpositive_max_count(self):\n-        for max_count in (0, -1):\n-            for items in ([], ['a', 'b']):\n-                with self.subTest(max_count=max_count, items=items):\n-                    source = iter(items)\n-                    with self.assertRaisesRegex(\n-                        ValueError, 'maximum count must be greater than zero'\n-                    ):\n-                        list(mi.constrained_batches(source, 10, max_count))\n-                    self.assertEqual(list(source), items)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4941
+      ]
+     },
+     "findings": []
+    },
+    "triggers": [
+     "branch:to:parse_ast"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.056,
+   "data": {
+    "id": "63023bfe-476b-bf5b-db05-d84fde68368c",
+    "name": "parse_ast",
+    "result": {
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "constrained_batches",
+       "start": 4930,
+       "end": 4977,
+       "changed": [
+        4941
+       ],
+       "source": "def constrained_batches(\n    iterable, max_size, max_count=None, get_len=len, strict=True\n):\n    \"\"\"Yield batches of items from *iterable* with a combined size limited by\n    *max_size*.\n\n    >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n    >>> list(constrained_batches(iterable, 10))\n    [(b'12345', b'123'), (b'12345678', b'1', b'1'), (b'12', b'1')]\n\n    If a *max_count* is supplied, the number of items per batch is also\n    limited:\n\n    >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n    >>> list(constrained_batches(iterable, 10, max_count = 2))\n    [(b'12345', b'123'), (b'12345678', b'1'), (b'1', b'12'), (b'1',)]\n\n    If a *get_len* function is supplied, use that instead of :func:`len` to\n    determine item size.\n\n    If *strict* is ``True``, raise ``ValueError`` if any single item is bigger\n    than *max_size*. Otherwise, allow single items to exceed *max_size*.\n    \"\"\"\n    if max_size <= 0:\n        raise ValueError('maximum size must be greater than zero')\n\n    batch = []\n    batch_size = 0\n    batch_count = 0\n    for item in iterable:\n        item_len = get_len(item)\n        if strict and item_len > max_size:\n            raise ValueError('item size exceeds maximum size')\n\n        reached_count = batch_count == max_count\n        reached_size = item_len + batch_size > max_size\n        if batch_count and (reached_size or reached_count):\n            yield tuple(batch)\n            batch.clear()\n            batch_size = 0\n            batch_count = 0\n\n        batch.append(item)\n        batch_size += item_len\n        batch_count += 1\n\n    if batch:\n        yield tuple(batch)"
+      }
+     ],
+     "findings": []
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.057,
+   "data": {
+    "id": "4fef8ba8-2d7a-ae6d-810e-b16fbf53e6ca",
+    "name": "static_check",
+    "input": {
+     "changed": {
+      "more_itertools/more.py": [
+       4941
+      ]
+     }
+    },
+    "triggers": [
+     "__pregel_push"
+    ]
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.057,
+   "data": {
+    "id": "ade2c0c1-8c16-df38-2d89-d1d6129c0dad",
+    "name": "security_scan",
+    "input": {
+     "changed": {
+      "more_itertools/more.py": [
+       4941
+      ]
+     }
+    },
+    "triggers": [
+     "__pregel_push"
+    ]
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.071,
+   "data": {
+    "node": "static_check",
+    "msg": "ruff on 1 file(s)"
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.071,
+   "data": {
+    "node": "security_scan",
+    "msg": "bandit on 1 file(s)"
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.175,
+   "data": {
+    "id": "4fef8ba8-2d7a-ae6d-810e-b16fbf53e6ca",
+    "name": "static_check",
+    "result": {
+     "findings": []
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.341,
+   "data": {
+    "id": "ade2c0c1-8c16-df38-2d89-d1d6129c0dad",
+    "name": "security_scan",
+    "result": {
+     "findings": []
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.342,
+   "data": {
+    "id": "42226298-f162-d32b-beb4-e7578cf39836",
+    "name": "triage",
+    "input": {
+     "base": "cd47ab22e88241688ddc45f0c9e925ea3f50329d",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex d435c2e..7e9d299 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4941 +4941 @@ def constrained_batches(\n-    limited. It must be greater than zero:\n+    limited:\n@@ -4955,2 +4954,0 @@ def constrained_batches(\n-    if max_count is not None and max_count <= 0:\n-        raise ValueError('maximum count must be greater than zero')\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex cc412ff..38345a0 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -6120,17 +6119,0 @@ class ConstrainedBatchesTests(TestCase):\n-    def test_max_count_one(self):\n-        self.assertEqual(\n-            list(mi.constrained_batches(['', 'a', ''], 10, max_count=1)),\n-            [('',), ('a',), ('',)],\n-        )\n-\n-    def test_nonpositive_max_count(self):\n-        for max_count in (0, -1):\n-            for items in ([], ['a', 'b']):\n-                with self.subTest(max_count=max_count, items=items):\n-                    source = iter(items)\n-                    with self.assertRaisesRegex(\n-                        ValueError, 'maximum count must be greater than zero'\n-                    ):\n-                        list(mi.constrained_batches(source, 10, max_count))\n-                    self.assertEqual(list(source), items)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4941
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "constrained_batches",
+       "start": 4930,
+       "end": 4977,
+       "changed": [
+        4941
+       ],
+       "source": "def constrained_batches(\n    iterable, max_size, max_count=None, get_len=len, strict=True\n):\n    \"\"\"Yield batches of items from *iterable* with a combined size limited by\n    *max_size*.\n\n    >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n    >>> list(constrained_batches(iterable, 10))\n    [(b'12345', b'123'), (b'12345678', b'1', b'1'), (b'12', b'1')]\n\n    If a *max_count* is supplied, the number of items per batch is also\n    limited:\n\n    >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n    >>> list(constrained_batches(iterable, 10, max_count = 2))\n    [(b'12345', b'123'), (b'12345678', b'1'), (b'1', b'12'), (b'1',)]\n\n    If a *get_len* function is supplied, use that instead of :func:`len` to\n    determine item size.\n\n    If *strict* is ``True``, raise ``ValueError`` if any single item is bigger\n    than *max_size*. Otherwise, allow single items to exceed *max_size*.\n    \"\"\"\n    if max_size <= 0:\n        raise ValueError('maximum size must be greater than zero')\n\n    batch = []\n    batch_size = 0\n    batch_count = 0\n    for item in iterable:\n        item_len = get_len(item)\n        if strict and item_len > max_size:\n            raise ValueError('item size exceeds maximum size')\n\n        reached_count = batch_count == max_count\n        reached_size = item_len + batch_size > max_size\n        if batch_count and (reached_size or reached_count):\n            yield tuple(batch)\n            batch.clear()\n            batch_size = 0\n            batch_count = 0\n\n        batch.append(item)\n        batch_size += item_len\n        batch_count += 1\n\n    if batch:\n        yield tuple(batch)"
+      }
+     ],
+     "findings": []
+    },
+    "triggers": [
+     "branch:to:triage",
+     "join:static_check+security_scan:triage"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.342,
+   "data": {
+    "id": "42226298-f162-d32b-beb4-e7578cf39836",
+    "name": "triage",
+    "result": {},
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.343,
+   "data": {
+    "id": "f83384c4-ea05-2e74-7e45-aa5d779f8dbe",
+    "name": "logic_review",
+    "input": {
+     "fn": {
+      "file": "more_itertools/more.py",
+      "name": "constrained_batches",
+      "start": 4930,
+      "end": 4977,
+      "changed": [
+       4941
+      ],
+      "source": "def constrained_batches(\n    iterable, max_size, max_count=None, get_len=len, strict=True\n):\n    \"\"\"Yield batches of items from *iterable* with a combined size limited by\n    *max_size*.\n\n    >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n    >>> list(constrained_batches(iterable, 10))\n    [(b'12345', b'123'), (b'12345678', b'1', b'1'), (b'12', b'1')]\n\n    If a *max_count* is supplied, the number of items per batch is also\n    limited:\n\n    >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n    >>> list(constrained_batches(iterable, 10, max_count = 2))\n    [(b'12345', b'123'), (b'12345678', b'1'), (b'1', b'12'), (b'1',)]\n\n    If a *get_len* function is supplied, use that instead of :func:`len` to\n    determine item size.\n\n    If *strict* is ``True``, raise ``ValueError`` if any single item is bigger\n    than *max_size*. Otherwise, allow single items to exceed *max_size*.\n    \"\"\"\n    if max_size <= 0:\n        raise ValueError('maximum size must be greater than zero')\n\n    batch = []\n    batch_size = 0\n    batch_count = 0\n    for item in iterable:\n        item_len = get_len(item)\n        if strict and item_len > max_size:\n            raise ValueError('item size exceeds maximum size')\n\n        reached_count = batch_count == max_count\n        reached_size = item_len + batch_size > max_size\n        if batch_count and (reached_size or reached_count):\n            yield tuple(batch)\n            batch.clear()\n            batch_size = 0\n            batch_count = 0\n\n        batch.append(item)\n        batch_size += item_len\n        batch_count += 1\n\n    if batch:\n        yield tuple(batch)"
+     },
+     "hunks": "@@ -4941 +4941 @@ def constrained_batches(\n-    limited. It must be greater than zero:\n+    limited:\n@@ -4955,2 +4954,0 @@ def constrained_batches(\n-    if max_count is not None and max_count <= 0:\n-        raise ValueError('maximum count must be greater than zero')",
+     "static": [],
+     "context": ""
+    },
+    "triggers": [
+     "__pregel_push"
+    ]
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.344,
+   "data": {
+    "node": "logic_review",
+    "msg": "LLM reviewing constrained_batches (more_itertools/more.py:4930)"
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.344,
+   "data": {
+    "id": "f83384c4-ea05-2e74-7e45-aa5d779f8dbe",
+    "name": "logic_review",
+    "result": {
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4964,
+       "severity": "warning",
+       "tool": "llm",
+       "message": "The max_count <= 0 check was removed, so invalid counts now fail silently. With max_count=0, reached_count is only true when batch_count is 0, which the guard on line 4966 never lets fire, so the count limit is ignored: constrained_batches([b'1', b'1'], 10, max_count=0) yields one batch of both items instead of raising ValueError. Negative max_count is also ignored the same way."
+      }
+     ]
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.345,
+   "data": {
+    "id": "ef0aa48c-4ea5-74f7-7654-7878e908dca6",
+    "name": "aggregate",
+    "input": {
+     "base": "cd47ab22e88241688ddc45f0c9e925ea3f50329d",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex d435c2e..7e9d299 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4941 +4941 @@ def constrained_batches(\n-    limited. It must be greater than zero:\n+    limited:\n@@ -4955,2 +4954,0 @@ def constrained_batches(\n-    if max_count is not None and max_count <= 0:\n-        raise ValueError('maximum count must be greater than zero')\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex cc412ff..38345a0 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -6120,17 +6119,0 @@ class ConstrainedBatchesTests(TestCase):\n-    def test_max_count_one(self):\n-        self.assertEqual(\n-            list(mi.constrained_batches(['', 'a', ''], 10, max_count=1)),\n-            [('',), ('a',), ('',)],\n-        )\n-\n-    def test_nonpositive_max_count(self):\n-        for max_count in (0, -1):\n-            for items in ([], ['a', 'b']):\n-                with self.subTest(max_count=max_count, items=items):\n-                    source = iter(items)\n-                    with self.assertRaisesRegex(\n-                        ValueError, 'maximum count must be greater than zero'\n-                    ):\n-                        list(mi.constrained_batches(source, 10, max_count))\n-                    self.assertEqual(list(source), items)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4941
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "constrained_batches",
+       "start": 4930,
+       "end": 4977,
+       "changed": [
+        4941
+       ],
+       "source": "def constrained_batches(\n    iterable, max_size, max_count=None, get_len=len, strict=True\n):\n    \"\"\"Yield batches of items from *iterable* with a combined size limited by\n    *max_size*.\n\n    >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n    >>> list(constrained_batches(iterable, 10))\n    [(b'12345', b'123'), (b'12345678', b'1', b'1'), (b'12', b'1')]\n\n    If a *max_count* is supplied, the number of items per batch is also\n    limited:\n\n    >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n    >>> list(constrained_batches(iterable, 10, max_count = 2))\n    [(b'12345', b'123'), (b'12345678', b'1'), (b'1', b'12'), (b'1',)]\n\n    If a *get_len* function is supplied, use that instead of :func:`len` to\n    determine item size.\n\n    If *strict* is ``True``, raise ``ValueError`` if any single item is bigger\n    than *max_size*. Otherwise, allow single items to exceed *max_size*.\n    \"\"\"\n    if max_size <= 0:\n        raise ValueError('maximum size must be greater than zero')\n\n    batch = []\n    batch_size = 0\n    batch_count = 0\n    for item in iterable:\n        item_len = get_len(item)\n        if strict and item_len > max_size:\n            raise ValueError('item size exceeds maximum size')\n\n        reached_count = batch_count == max_count\n        reached_size = item_len + batch_size > max_size\n        if batch_count and (reached_size or reached_count):\n            yield tuple(batch)\n            batch.clear()\n            batch_size = 0\n            batch_count = 0\n\n        batch.append(item)\n        batch_size += item_len\n        batch_count += 1\n\n    if batch:\n        yield tuple(batch)"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4964,
+       "severity": "warning",
+       "tool": "llm",
+       "message": "The max_count <= 0 check was removed, so invalid counts now fail silently. With max_count=0, reached_count is only true when batch_count is 0, which the guard on line 4966 never lets fire, so the count limit is ignored: constrained_batches([b'1', b'1'], 10, max_count=0) yields one batch of both items instead of raising ValueError. Negative max_count is also ignored the same way."
+      }
+     ]
+    },
+    "triggers": [
+     "branch:to:aggregate"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.345,
+   "data": {
+    "id": "ef0aa48c-4ea5-74f7-7654-7878e908dca6",
+    "name": "aggregate",
+    "result": {
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4964,
+       "severity": "warning",
+       "tool": "llm",
+       "message": "The max_count <= 0 check was removed, so invalid counts now fail silently. With max_count=0, reached_count is only true when batch_count is 0, which the guard on line 4966 never lets fire, so the count limit is ignored: constrained_batches([b'1', b'1'], 10, max_count=0) yields one batch of both items instead of raising ValueError. Negative max_count is also ignored the same way."
+      }
+     ],
+     "dropped": 0
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.345,
+   "data": {
+    "id": "9fb1118d-3f66-8aa9-5655-6918abc9e270",
+    "name": "report",
+    "input": {
+     "base": "cd47ab22e88241688ddc45f0c9e925ea3f50329d",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex d435c2e..7e9d299 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4941 +4941 @@ def constrained_batches(\n-    limited. It must be greater than zero:\n+    limited:\n@@ -4955,2 +4954,0 @@ def constrained_batches(\n-    if max_count is not None and max_count <= 0:\n-        raise ValueError('maximum count must be greater than zero')\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex cc412ff..38345a0 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -6120,17 +6119,0 @@ class ConstrainedBatchesTests(TestCase):\n-    def test_max_count_one(self):\n-        self.assertEqual(\n-            list(mi.constrained_batches(['', 'a', ''], 10, max_count=1)),\n-            [('',), ('a',), ('',)],\n-        )\n-\n-    def test_nonpositive_max_count(self):\n-        for max_count in (0, -1):\n-            for items in ([], ['a', 'b']):\n-                with self.subTest(max_count=max_count, items=items):\n-                    source = iter(items)\n-                    with self.assertRaisesRegex(\n-                        ValueError, 'maximum count must be greater than zero'\n-                    ):\n-                        list(mi.constrained_batches(source, 10, max_count))\n-                    self.assertEqual(list(source), items)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4941
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "constrained_batches",
+       "start": 4930,
+       "end": 4977,
+       "changed": [
+        4941
+       ],
+       "source": "def constrained_batches(\n    iterable, max_size, max_count=None, get_len=len, strict=True\n):\n    \"\"\"Yield batches of items from *iterable* with a combined size limited by\n    *max_size*.\n\n    >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n    >>> list(constrained_batches(iterable, 10))\n    [(b'12345', b'123'), (b'12345678', b'1', b'1'), (b'12', b'1')]\n\n    If a *max_count* is supplied, the number of items per batch is also\n    limited:\n\n    >>> iterable = [b'12345', b'123', b'12345678', b'1', b'1', b'12', b'1']\n    >>> list(constrained_batches(iterable, 10, max_count = 2))\n    [(b'12345', b'123'), (b'12345678', b'1'), (b'1', b'12'), (b'1',)]\n\n    If a *get_len* function is supplied, use that instead of :func:`len` to\n    determine item size.\n\n    If *strict* is ``True``, raise ``ValueError`` if any single item is bigger\n    than *max_size*. Otherwise, allow single items to exceed *max_size*.\n    \"\"\"\n    if max_size <= 0:\n        raise ValueError('maximum size must be greater than zero')\n\n    batch = []\n    batch_size = 0\n    batch_count = 0\n    for item in iterable:\n        item_len = get_len(item)\n        if strict and item_len > max_size:\n            raise ValueError('item size exceeds maximum size')\n\n        reached_count = batch_count == max_count\n        reached_size = item_len + batch_size > max_size\n        if batch_count and (reached_size or reached_count):\n            yield tuple(batch)\n            batch.clear()\n            batch_size = 0\n            batch_count = 0\n\n        batch.append(item)\n        batch_size += item_len\n        batch_count += 1\n\n    if batch:\n        yield tuple(batch)"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4964,
+       "severity": "warning",
+       "tool": "llm",
+       "message": "The max_count <= 0 check was removed, so invalid counts now fail silently. With max_count=0, reached_count is only true when batch_count is 0, which the guard on line 4966 never lets fire, so the count limit is ignored: constrained_batches([b'1', b'1'], 10, max_count=0) yields one batch of both items instead of raising ValueError. Negative max_count is also ignored the same way."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4964,
+       "severity": "warning",
+       "tool": "llm",
+       "message": "The max_count <= 0 check was removed, so invalid counts now fail silently. With max_count=0, reached_count is only true when batch_count is 0, which the guard on line 4966 never lets fire, so the count limit is ignored: constrained_batches([b'1', b'1'], 10, max_count=0) yields one batch of both items instead of raising ValueError. Negative max_count is also ignored the same way."
+      }
+     ],
+     "dropped": 0
+    },
+    "triggers": [
+     "branch:to:report"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.346,
+   "data": {
+    "id": "9fb1118d-3f66-8aa9-5655-6918abc9e270",
+    "name": "report",
+    "result": {
+     "outcome": "no blocking findings",
+     "report": "## Review (no blocking findings)\n- **warning** `more_itertools/more.py:4964` [llm] The max_count <= 0 check was removed, so invalid counts now fail silently. With max_count=0, reached_count is only true when batch_count is 0, which the guard on line 4966 never lets fire, so the count limit is ignored: constrained_batches([b'1', b'1'], 10, max_count=0) yields one batch of both items instead of raising ValueError. Negative max_count is also ignored the same way."
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "end",
+   "t": 0.346,
+   "data": {
+    "status": "done",
+    "outcome": "no blocking findings",
+    "report": "## Review (no blocking findings)\n- **warning** `more_itertools/more.py:4964` [llm] The max_count <= 0 check was removed, so invalid counts now fail silently. With max_count=0, reached_count is only true when batch_count is 0, which the guard on line 4966 never lets fire, so the count limit is ignored: constrained_batches([b'1', b'1'], 10, max_count=0) yields one batch of both items instead of raising ValueError. Negative max_count is also ignored the same way."
+   }
+  }
+ ]
+}

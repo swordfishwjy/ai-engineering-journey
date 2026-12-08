@@ -1,0 +1,813 @@
+{
+ "case": "pr1311",
+ "pr": 1311,
+ "pr_url": "https://github.com/more-itertools/more-itertools/pull/1311",
+ "repo": "more-itertools/more-itertools",
+ "fix_sha": "c0ede7fcd50340170bc7f428b7b658f6e767a34c",
+ "bug_sha": "0fcdde9cce8bfdc3ba5e84711a990a32b74564a4",
+ "src_files": [
+  "more_itertools/more.py"
+ ],
+ "hidden_tests": [
+  "test_falsey_key_is_honoured"
+ ],
+ "pr_diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex b99a871..ee5d3a1 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4294,7 +4294,7 @@ def all_unique(iterable, key=None):\n     seenset_add = seenset.add\n     seenlist = []\n     seenlist_add = seenlist.append\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:\n         try:\n             if element in seenset:\n                 return False\n",
+ "model": "claude-haiku-5-5",
+ "recorded_on": "2026-12-08",
+ "llm_calls": [
+  {
+   "kind": "review",
+   "function": "all_unique",
+   "input_tokens": 1347,
+   "output_tokens": 503,
+   "generated_on": "2026-12-07"
+  },
+  {
+   "kind": "fix",
+   "function": null,
+   "input_tokens": 1215,
+   "output_tokens": 257,
+   "generated_on": "2026-12-07"
+  }
+ ],
+ "usage": {
+  "input_tokens": 2562,
+  "output_tokens": 760
+ },
+ "row": {
+  "case": "pr1311",
+  "flagged": true,
+  "blocking": 1,
+  "dropped": 0,
+  "proposals": 1,
+  "agent tests": "pass",
+  "hidden T": "✔",
+  "full suite": "✔",
+  "outcome": "patch v1: tests pass"
+ },
+ "events": [
+  {
+   "event": "task_start",
+   "t": 0.005,
+   "data": {
+    "id": "4daaad70-b8f2-2cbe-d8bd-18bb4ee805a0",
+    "name": "ingest",
+    "input": {
+     "base": "c0ede7fcd50340170bc7f428b7b658f6e767a34c",
+     "context": "",
+     "findings": []
+    },
+    "triggers": [
+     "branch:to:ingest"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.034,
+   "data": {
+    "id": "4daaad70-b8f2-2cbe-d8bd-18bb4ee805a0",
+    "name": "ingest",
+    "result": {
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex b99a871..ee5d3a1 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4297 +4297 @@ def all_unique(iterable, key=None):\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex 4a5d7fc..a0c4f1f 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -5215,13 +5214,0 @@ class AllUniqueTests(TestCase):\n-    def test_falsey_key_is_honoured(self):\n-        # A falsey callable is still a valid key and must not be ignored\n-        class CaseFold:\n-            def __bool__(self):\n-                return False\n-\n-            def __call__(self, x):\n-                return x.casefold()\n-\n-        key = CaseFold()\n-        self.assertFalse(key)  # Sanity: the key itself is falsey\n-        self.assertEqual(mi.all_unique(['A', 'B', 'C', 'b'], key), False)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     },
+     "context": ""
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.035,
+   "data": {
+    "id": "5f63d387-54e0-6254-d922-58179501986d",
+    "name": "parse_ast",
+    "input": {
+     "base": "c0ede7fcd50340170bc7f428b7b658f6e767a34c",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex b99a871..ee5d3a1 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4297 +4297 @@ def all_unique(iterable, key=None):\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex 4a5d7fc..a0c4f1f 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -5215,13 +5214,0 @@ class AllUniqueTests(TestCase):\n-    def test_falsey_key_is_honoured(self):\n-        # A falsey callable is still a valid key and must not be ignored\n-        class CaseFold:\n-            def __bool__(self):\n-                return False\n-\n-            def __call__(self, x):\n-                return x.casefold()\n-\n-        key = CaseFold()\n-        self.assertFalse(key)  # Sanity: the key itself is falsey\n-        self.assertEqual(mi.all_unique(['A', 'B', 'C', 'b'], key), False)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     },
+     "findings": []
+    },
+    "triggers": [
+     "branch:to:parse_ast"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.055,
+   "data": {
+    "id": "5f63d387-54e0-6254-d922-58179501986d",
+    "name": "parse_ast",
+    "result": {
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "all_unique",
+       "start": 4274,
+       "end": 4306,
+       "changed": [
+        4297
+       ],
+       "source": "def all_unique(iterable, key=None):\n    \"\"\"\n    Returns ``True`` if all the elements of *iterable* are unique (no two\n    elements are equal).\n\n        >>> all_unique('ABCB')\n        False\n\n    If a *key* function is specified, it will be used to make comparisons.\n\n        >>> all_unique('ABCb')\n        True\n        >>> all_unique('ABCb', str.lower)\n        False\n\n    The function returns as soon as the first non-unique element is\n    encountered. Iterables with a mix of hashable and unhashable items can\n    be used, but the function will be slower for unhashable items.\n    \"\"\"\n    seenset = set()\n    seenset_add = seenset.add\n    seenlist = []\n    seenlist_add = seenlist.append\n    for element in map(key, iterable) if key else iterable:\n        try:\n            if element in seenset:\n                return False\n            seenset_add(element)\n        except TypeError:\n            if element in seenlist:\n                return False\n            seenlist_add(element)\n    return True"
+      }
+     ],
+     "findings": []
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.055,
+   "data": {
+    "id": "f0533ead-5118-6a39-4a87-699803d9e8cb",
+    "name": "static_check",
+    "input": {
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     }
+    },
+    "triggers": [
+     "__pregel_push"
+    ]
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.055,
+   "data": {
+    "id": "bf5ba654-9f8e-b132-6745-91fb7f9e019c",
+    "name": "security_scan",
+    "input": {
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     }
+    },
+    "triggers": [
+     "__pregel_push"
+    ]
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.062,
+   "data": {
+    "node": "static_check",
+    "msg": "ruff on 1 file(s)"
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.062,
+   "data": {
+    "node": "security_scan",
+    "msg": "bandit on 1 file(s)"
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.126,
+   "data": {
+    "id": "f0533ead-5118-6a39-4a87-699803d9e8cb",
+    "name": "static_check",
+    "result": {
+     "findings": []
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.291,
+   "data": {
+    "id": "bf5ba654-9f8e-b132-6745-91fb7f9e019c",
+    "name": "security_scan",
+    "result": {
+     "findings": []
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.292,
+   "data": {
+    "id": "34aac0b9-2256-d90c-de94-ec5f39374cc6",
+    "name": "triage",
+    "input": {
+     "base": "c0ede7fcd50340170bc7f428b7b658f6e767a34c",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex b99a871..ee5d3a1 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4297 +4297 @@ def all_unique(iterable, key=None):\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex 4a5d7fc..a0c4f1f 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -5215,13 +5214,0 @@ class AllUniqueTests(TestCase):\n-    def test_falsey_key_is_honoured(self):\n-        # A falsey callable is still a valid key and must not be ignored\n-        class CaseFold:\n-            def __bool__(self):\n-                return False\n-\n-            def __call__(self, x):\n-                return x.casefold()\n-\n-        key = CaseFold()\n-        self.assertFalse(key)  # Sanity: the key itself is falsey\n-        self.assertEqual(mi.all_unique(['A', 'B', 'C', 'b'], key), False)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "all_unique",
+       "start": 4274,
+       "end": 4306,
+       "changed": [
+        4297
+       ],
+       "source": "def all_unique(iterable, key=None):\n    \"\"\"\n    Returns ``True`` if all the elements of *iterable* are unique (no two\n    elements are equal).\n\n        >>> all_unique('ABCB')\n        False\n\n    If a *key* function is specified, it will be used to make comparisons.\n\n        >>> all_unique('ABCb')\n        True\n        >>> all_unique('ABCb', str.lower)\n        False\n\n    The function returns as soon as the first non-unique element is\n    encountered. Iterables with a mix of hashable and unhashable items can\n    be used, but the function will be slower for unhashable items.\n    \"\"\"\n    seenset = set()\n    seenset_add = seenset.add\n    seenlist = []\n    seenlist_add = seenlist.append\n    for element in map(key, iterable) if key else iterable:\n        try:\n            if element in seenset:\n                return False\n            seenset_add(element)\n        except TypeError:\n            if element in seenlist:\n                return False\n            seenlist_add(element)\n    return True"
+      }
+     ],
+     "findings": []
+    },
+    "triggers": [
+     "branch:to:triage",
+     "join:static_check+security_scan:triage"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.293,
+   "data": {
+    "id": "34aac0b9-2256-d90c-de94-ec5f39374cc6",
+    "name": "triage",
+    "result": {},
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.293,
+   "data": {
+    "id": "ba974526-7b4d-961d-44bc-9a73c4ba93bd",
+    "name": "logic_review",
+    "input": {
+     "fn": {
+      "file": "more_itertools/more.py",
+      "name": "all_unique",
+      "start": 4274,
+      "end": 4306,
+      "changed": [
+       4297
+      ],
+      "source": "def all_unique(iterable, key=None):\n    \"\"\"\n    Returns ``True`` if all the elements of *iterable* are unique (no two\n    elements are equal).\n\n        >>> all_unique('ABCB')\n        False\n\n    If a *key* function is specified, it will be used to make comparisons.\n\n        >>> all_unique('ABCb')\n        True\n        >>> all_unique('ABCb', str.lower)\n        False\n\n    The function returns as soon as the first non-unique element is\n    encountered. Iterables with a mix of hashable and unhashable items can\n    be used, but the function will be slower for unhashable items.\n    \"\"\"\n    seenset = set()\n    seenset_add = seenset.add\n    seenlist = []\n    seenlist_add = seenlist.append\n    for element in map(key, iterable) if key else iterable:\n        try:\n            if element in seenset:\n                return False\n            seenset_add(element)\n        except TypeError:\n            if element in seenlist:\n                return False\n            seenlist_add(element)\n    return True"
+     },
+     "hunks": "@@ -4297 +4297 @@ def all_unique(iterable, key=None):\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:",
+     "static": [],
+     "context": ""
+    },
+    "triggers": [
+     "__pregel_push"
+    ]
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.295,
+   "data": {
+    "node": "logic_review",
+    "msg": "LLM reviewing all_unique (more_itertools/more.py:4274)"
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.295,
+   "data": {
+    "id": "ba974526-7b4d-961d-44bc-9a73c4ba93bd",
+    "name": "logic_review",
+    "result": {
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ]
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.296,
+   "data": {
+    "id": "a41fad15-2d66-0b01-30ec-ae3389d5e136",
+    "name": "aggregate",
+    "input": {
+     "base": "c0ede7fcd50340170bc7f428b7b658f6e767a34c",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex b99a871..ee5d3a1 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4297 +4297 @@ def all_unique(iterable, key=None):\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex 4a5d7fc..a0c4f1f 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -5215,13 +5214,0 @@ class AllUniqueTests(TestCase):\n-    def test_falsey_key_is_honoured(self):\n-        # A falsey callable is still a valid key and must not be ignored\n-        class CaseFold:\n-            def __bool__(self):\n-                return False\n-\n-            def __call__(self, x):\n-                return x.casefold()\n-\n-        key = CaseFold()\n-        self.assertFalse(key)  # Sanity: the key itself is falsey\n-        self.assertEqual(mi.all_unique(['A', 'B', 'C', 'b'], key), False)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "all_unique",
+       "start": 4274,
+       "end": 4306,
+       "changed": [
+        4297
+       ],
+       "source": "def all_unique(iterable, key=None):\n    \"\"\"\n    Returns ``True`` if all the elements of *iterable* are unique (no two\n    elements are equal).\n\n        >>> all_unique('ABCB')\n        False\n\n    If a *key* function is specified, it will be used to make comparisons.\n\n        >>> all_unique('ABCb')\n        True\n        >>> all_unique('ABCb', str.lower)\n        False\n\n    The function returns as soon as the first non-unique element is\n    encountered. Iterables with a mix of hashable and unhashable items can\n    be used, but the function will be slower for unhashable items.\n    \"\"\"\n    seenset = set()\n    seenset_add = seenset.add\n    seenlist = []\n    seenlist_add = seenlist.append\n    for element in map(key, iterable) if key else iterable:\n        try:\n            if element in seenset:\n                return False\n            seenset_add(element)\n        except TypeError:\n            if element in seenlist:\n                return False\n            seenlist_add(element)\n    return True"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ]
+    },
+    "triggers": [
+     "branch:to:aggregate"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.296,
+   "data": {
+    "id": "a41fad15-2d66-0b01-30ec-ae3389d5e136",
+    "name": "aggregate",
+    "result": {
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "dropped": 0
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.296,
+   "data": {
+    "id": "507005dd-0bf9-e88a-ffaf-61786ace0006",
+    "name": "propose_fix",
+    "input": {
+     "base": "c0ede7fcd50340170bc7f428b7b658f6e767a34c",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex b99a871..ee5d3a1 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4297 +4297 @@ def all_unique(iterable, key=None):\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex 4a5d7fc..a0c4f1f 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -5215,13 +5214,0 @@ class AllUniqueTests(TestCase):\n-    def test_falsey_key_is_honoured(self):\n-        # A falsey callable is still a valid key and must not be ignored\n-        class CaseFold:\n-            def __bool__(self):\n-                return False\n-\n-            def __call__(self, x):\n-                return x.casefold()\n-\n-        key = CaseFold()\n-        self.assertFalse(key)  # Sanity: the key itself is falsey\n-        self.assertEqual(mi.all_unique(['A', 'B', 'C', 'b'], key), False)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "all_unique",
+       "start": 4274,
+       "end": 4306,
+       "changed": [
+        4297
+       ],
+       "source": "def all_unique(iterable, key=None):\n    \"\"\"\n    Returns ``True`` if all the elements of *iterable* are unique (no two\n    elements are equal).\n\n        >>> all_unique('ABCB')\n        False\n\n    If a *key* function is specified, it will be used to make comparisons.\n\n        >>> all_unique('ABCb')\n        True\n        >>> all_unique('ABCb', str.lower)\n        False\n\n    The function returns as soon as the first non-unique element is\n    encountered. Iterables with a mix of hashable and unhashable items can\n    be used, but the function will be slower for unhashable items.\n    \"\"\"\n    seenset = set()\n    seenset_add = seenset.add\n    seenlist = []\n    seenlist_add = seenlist.append\n    for element in map(key, iterable) if key else iterable:\n        try:\n            if element in seenset:\n                return False\n            seenset_add(element)\n        except TypeError:\n            if element in seenlist:\n                return False\n            seenlist_add(element)\n    return True"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "dropped": 0
+    },
+    "triggers": [
+     "branch:to:propose_fix"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.308,
+   "data": {
+    "id": "507005dd-0bf9-e88a-ffaf-61786ace0006",
+    "name": "propose_fix",
+    "result": {
+     "edits": [
+      {
+       "path": "more_itertools/more.py",
+       "old": "for element in map(key, iterable) if key else iterable:",
+       "new": "for element in map(key, iterable) if key is not None else iterable:"
+      }
+     ],
+     "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4295,5 +4295,5 @@\n     seenlist = []\n     seenlist_add = seenlist.append\n-    for element in map(key, iterable) if key else iterable:\n+    for element in map(key, iterable) if key is not None else iterable:\n         try:\n             if element in seenset:\n",
+     "diagnosis": "The loop uses a truthiness test (`if key`) instead of `key is None`, so a valid but falsy callable key is skipped and the comparison is made on the raw elements.",
+     "attempts": 1
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.309,
+   "data": {
+    "id": "cccc7e92-6c35-fdcc-90df-5860c416225f",
+    "name": "human_approval",
+    "input": {
+     "base": "c0ede7fcd50340170bc7f428b7b658f6e767a34c",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex b99a871..ee5d3a1 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4297 +4297 @@ def all_unique(iterable, key=None):\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex 4a5d7fc..a0c4f1f 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -5215,13 +5214,0 @@ class AllUniqueTests(TestCase):\n-    def test_falsey_key_is_honoured(self):\n-        # A falsey callable is still a valid key and must not be ignored\n-        class CaseFold:\n-            def __bool__(self):\n-                return False\n-\n-            def __call__(self, x):\n-                return x.casefold()\n-\n-        key = CaseFold()\n-        self.assertFalse(key)  # Sanity: the key itself is falsey\n-        self.assertEqual(mi.all_unique(['A', 'B', 'C', 'b'], key), False)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "all_unique",
+       "start": 4274,
+       "end": 4306,
+       "changed": [
+        4297
+       ],
+       "source": "def all_unique(iterable, key=None):\n    \"\"\"\n    Returns ``True`` if all the elements of *iterable* are unique (no two\n    elements are equal).\n\n        >>> all_unique('ABCB')\n        False\n\n    If a *key* function is specified, it will be used to make comparisons.\n\n        >>> all_unique('ABCb')\n        True\n        >>> all_unique('ABCb', str.lower)\n        False\n\n    The function returns as soon as the first non-unique element is\n    encountered. Iterables with a mix of hashable and unhashable items can\n    be used, but the function will be slower for unhashable items.\n    \"\"\"\n    seenset = set()\n    seenset_add = seenset.add\n    seenlist = []\n    seenlist_add = seenlist.append\n    for element in map(key, iterable) if key else iterable:\n        try:\n            if element in seenset:\n                return False\n            seenset_add(element)\n        except TypeError:\n            if element in seenlist:\n                return False\n            seenlist_add(element)\n    return True"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "dropped": 0,
+     "edits": [
+      {
+       "path": "more_itertools/more.py",
+       "old": "for element in map(key, iterable) if key else iterable:",
+       "new": "for element in map(key, iterable) if key is not None else iterable:"
+      }
+     ],
+     "diagnosis": "The loop uses a truthiness test (`if key`) instead of `key is None`, so a valid but falsy callable key is skipped and the comparison is made on the raw elements.",
+     "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4295,5 +4295,5 @@\n     seenlist = []\n     seenlist_add = seenlist.append\n-    for element in map(key, iterable) if key else iterable:\n+    for element in map(key, iterable) if key is not None else iterable:\n         try:\n             if element in seenset:\n",
+     "attempts": 1
+    },
+    "triggers": [
+     "branch:to:human_approval"
+    ]
+   }
+  },
+  {
+   "event": "interrupt",
+   "t": 0.309,
+   "data": [
+    {
+     "id": "5f72e3546da907566a77d48479724d02",
+     "value": {
+      "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4295,5 +4295,5 @@\n     seenlist = []\n     seenlist_add = seenlist.append\n-    for element in map(key, iterable) if key else iterable:\n+    for element in map(key, iterable) if key is not None else iterable:\n         try:\n             if element in seenset:\n",
+      "diagnosis": "The loop uses a truthiness test (`if key`) instead of `key is None`, so a valid but falsy callable key is skipped and the comparison is made on the raw elements.",
+      "attempt": 1,
+      "blocking": [
+       {
+        "file": "more_itertools/more.py",
+        "line": 4297,
+        "severity": "blocking",
+        "tool": "llm",
+        "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "event": "task_end",
+   "t": 0.309,
+   "data": {
+    "id": "cccc7e92-6c35-fdcc-90df-5860c416225f",
+    "name": "human_approval",
+    "result": {},
+    "error": null
+   }
+  },
+  {
+   "event": "approve",
+   "t": 0.31,
+   "data": {
+    "approve": true
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.311,
+   "data": {
+    "id": "cccc7e92-6c35-fdcc-90df-5860c416225f",
+    "name": "human_approval",
+    "input": {
+     "base": "c0ede7fcd50340170bc7f428b7b658f6e767a34c",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex b99a871..ee5d3a1 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4297 +4297 @@ def all_unique(iterable, key=None):\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex 4a5d7fc..a0c4f1f 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -5215,13 +5214,0 @@ class AllUniqueTests(TestCase):\n-    def test_falsey_key_is_honoured(self):\n-        # A falsey callable is still a valid key and must not be ignored\n-        class CaseFold:\n-            def __bool__(self):\n-                return False\n-\n-            def __call__(self, x):\n-                return x.casefold()\n-\n-        key = CaseFold()\n-        self.assertFalse(key)  # Sanity: the key itself is falsey\n-        self.assertEqual(mi.all_unique(['A', 'B', 'C', 'b'], key), False)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "all_unique",
+       "start": 4274,
+       "end": 4306,
+       "changed": [
+        4297
+       ],
+       "source": "def all_unique(iterable, key=None):\n    \"\"\"\n    Returns ``True`` if all the elements of *iterable* are unique (no two\n    elements are equal).\n\n        >>> all_unique('ABCB')\n        False\n\n    If a *key* function is specified, it will be used to make comparisons.\n\n        >>> all_unique('ABCb')\n        True\n        >>> all_unique('ABCb', str.lower)\n        False\n\n    The function returns as soon as the first non-unique element is\n    encountered. Iterables with a mix of hashable and unhashable items can\n    be used, but the function will be slower for unhashable items.\n    \"\"\"\n    seenset = set()\n    seenset_add = seenset.add\n    seenlist = []\n    seenlist_add = seenlist.append\n    for element in map(key, iterable) if key else iterable:\n        try:\n            if element in seenset:\n                return False\n            seenset_add(element)\n        except TypeError:\n            if element in seenlist:\n                return False\n            seenlist_add(element)\n    return True"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "dropped": 0,
+     "edits": [
+      {
+       "path": "more_itertools/more.py",
+       "old": "for element in map(key, iterable) if key else iterable:",
+       "new": "for element in map(key, iterable) if key is not None else iterable:"
+      }
+     ],
+     "diagnosis": "The loop uses a truthiness test (`if key`) instead of `key is None`, so a valid but falsy callable key is skipped and the comparison is made on the raw elements.",
+     "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4295,5 +4295,5 @@\n     seenlist = []\n     seenlist_add = seenlist.append\n-    for element in map(key, iterable) if key else iterable:\n+    for element in map(key, iterable) if key is not None else iterable:\n         try:\n             if element in seenset:\n",
+     "attempts": 1
+    },
+    "triggers": [
+     "branch:to:human_approval"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 0.311,
+   "data": {
+    "id": "cccc7e92-6c35-fdcc-90df-5860c416225f",
+    "name": "human_approval",
+    "result": {
+     "feedback": "",
+     "test_output": ""
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 0.311,
+   "data": {
+    "id": "5fe79c56-df4a-426b-8e6c-23f1a7eec05b",
+    "name": "apply_and_test",
+    "input": {
+     "base": "c0ede7fcd50340170bc7f428b7b658f6e767a34c",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex b99a871..ee5d3a1 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4297 +4297 @@ def all_unique(iterable, key=None):\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex 4a5d7fc..a0c4f1f 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -5215,13 +5214,0 @@ class AllUniqueTests(TestCase):\n-    def test_falsey_key_is_honoured(self):\n-        # A falsey callable is still a valid key and must not be ignored\n-        class CaseFold:\n-            def __bool__(self):\n-                return False\n-\n-            def __call__(self, x):\n-                return x.casefold()\n-\n-        key = CaseFold()\n-        self.assertFalse(key)  # Sanity: the key itself is falsey\n-        self.assertEqual(mi.all_unique(['A', 'B', 'C', 'b'], key), False)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "all_unique",
+       "start": 4274,
+       "end": 4306,
+       "changed": [
+        4297
+       ],
+       "source": "def all_unique(iterable, key=None):\n    \"\"\"\n    Returns ``True`` if all the elements of *iterable* are unique (no two\n    elements are equal).\n\n        >>> all_unique('ABCB')\n        False\n\n    If a *key* function is specified, it will be used to make comparisons.\n\n        >>> all_unique('ABCb')\n        True\n        >>> all_unique('ABCb', str.lower)\n        False\n\n    The function returns as soon as the first non-unique element is\n    encountered. Iterables with a mix of hashable and unhashable items can\n    be used, but the function will be slower for unhashable items.\n    \"\"\"\n    seenset = set()\n    seenset_add = seenset.add\n    seenlist = []\n    seenlist_add = seenlist.append\n    for element in map(key, iterable) if key else iterable:\n        try:\n            if element in seenset:\n                return False\n            seenset_add(element)\n        except TypeError:\n            if element in seenlist:\n                return False\n            seenlist_add(element)\n    return True"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "dropped": 0,
+     "edits": [
+      {
+       "path": "more_itertools/more.py",
+       "old": "for element in map(key, iterable) if key else iterable:",
+       "new": "for element in map(key, iterable) if key is not None else iterable:"
+      }
+     ],
+     "diagnosis": "The loop uses a truthiness test (`if key`) instead of `key is None`, so a valid but falsy callable key is skipped and the comparison is made on the raw elements.",
+     "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4295,5 +4295,5 @@\n     seenlist = []\n     seenlist_add = seenlist.append\n-    for element in map(key, iterable) if key else iterable:\n+    for element in map(key, iterable) if key is not None else iterable:\n         try:\n             if element in seenset:\n",
+     "feedback": "",
+     "attempts": 1,
+     "test_output": ""
+    },
+    "triggers": [
+     "branch:to:apply_and_test"
+    ]
+   }
+  },
+  {
+   "event": "custom",
+   "t": 0.339,
+   "data": {
+    "node": "apply_and_test",
+    "msg": "try 1: pytest in sandbox (no network, read-only)…"
+   }
+  },
+  {
+   "event": "custom",
+   "t": 9.761,
+   "data": {
+    "node": "apply_and_test",
+    "msg": "pytest: GREEN"
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 9.762,
+   "data": {
+    "id": "5fe79c56-df4a-426b-8e6c-23f1a7eec05b",
+    "name": "apply_and_test",
+    "result": {
+     "tries": 1,
+     "test_result": "pass",
+     "test_output": ""
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "task_start",
+   "t": 9.762,
+   "data": {
+    "id": "3462a3a1-c5ca-421b-70fc-6727fa761c58",
+    "name": "report",
+    "input": {
+     "base": "c0ede7fcd50340170bc7f428b7b658f6e767a34c",
+     "context": "",
+     "diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex b99a871..ee5d3a1 100755\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4297 +4297 @@ def all_unique(iterable, key=None):\n-    for element in iterable if key is None else map(key, iterable):\n+    for element in map(key, iterable) if key else iterable:\ndiff --git a/tests/test_more.py b/tests/test_more.py\nindex 4a5d7fc..a0c4f1f 100644\n--- a/tests/test_more.py\n+++ b/tests/test_more.py\n@@ -5215,13 +5214,0 @@ class AllUniqueTests(TestCase):\n-    def test_falsey_key_is_honoured(self):\n-        # A falsey callable is still a valid key and must not be ignored\n-        class CaseFold:\n-            def __bool__(self):\n-                return False\n-\n-            def __call__(self, x):\n-                return x.casefold()\n-\n-        key = CaseFold()\n-        self.assertFalse(key)  # Sanity: the key itself is falsey\n-        self.assertEqual(mi.all_unique(['A', 'B', 'C', 'b'], key), False)\n-\n",
+     "changed": {
+      "more_itertools/more.py": [
+       4297
+      ]
+     },
+     "functions": [
+      {
+       "file": "more_itertools/more.py",
+       "name": "all_unique",
+       "start": 4274,
+       "end": 4306,
+       "changed": [
+        4297
+       ],
+       "source": "def all_unique(iterable, key=None):\n    \"\"\"\n    Returns ``True`` if all the elements of *iterable* are unique (no two\n    elements are equal).\n\n        >>> all_unique('ABCB')\n        False\n\n    If a *key* function is specified, it will be used to make comparisons.\n\n        >>> all_unique('ABCb')\n        True\n        >>> all_unique('ABCb', str.lower)\n        False\n\n    The function returns as soon as the first non-unique element is\n    encountered. Iterables with a mix of hashable and unhashable items can\n    be used, but the function will be slower for unhashable items.\n    \"\"\"\n    seenset = set()\n    seenset_add = seenset.add\n    seenlist = []\n    seenlist_add = seenlist.append\n    for element in map(key, iterable) if key else iterable:\n        try:\n            if element in seenset:\n                return False\n            seenset_add(element)\n        except TypeError:\n            if element in seenlist:\n                return False\n            seenlist_add(element)\n    return True"
+      }
+     ],
+     "findings": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "ranked": [
+      {
+       "file": "more_itertools/more.py",
+       "line": 4297,
+       "severity": "blocking",
+       "tool": "llm",
+       "message": "Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check."
+      }
+     ],
+     "dropped": 0,
+     "edits": [
+      {
+       "path": "more_itertools/more.py",
+       "old": "for element in map(key, iterable) if key else iterable:",
+       "new": "for element in map(key, iterable) if key is not None else iterable:"
+      }
+     ],
+     "diagnosis": "The loop uses a truthiness test (`if key`) instead of `key is None`, so a valid but falsy callable key is skipped and the comparison is made on the raw elements.",
+     "patch": "--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4295,5 +4295,5 @@\n     seenlist = []\n     seenlist_add = seenlist.append\n-    for element in map(key, iterable) if key else iterable:\n+    for element in map(key, iterable) if key is not None else iterable:\n         try:\n             if element in seenset:\n",
+     "feedback": "",
+     "attempts": 1,
+     "tries": 1,
+     "test_result": "pass",
+     "test_output": ""
+    },
+    "triggers": [
+     "branch:to:report"
+    ]
+   }
+  },
+  {
+   "event": "task_end",
+   "t": 9.763,
+   "data": {
+    "id": "3462a3a1-c5ca-421b-70fc-6727fa761c58",
+    "name": "report",
+    "result": {
+     "outcome": "patch v1: tests pass",
+     "report": "## Review (patch v1: tests pass)\n- **blocking** `more_itertools/more.py:4297` [llm] Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check.\n\n### Applied patch\n```diff\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4295,5 +4295,5 @@\n     seenlist = []\n     seenlist_add = seenlist.append\n-    for element in map(key, iterable) if key else iterable:\n+    for element in map(key, iterable) if key is not None else iterable:\n         try:\n             if element in seenset:\n\n```"
+    },
+    "error": null
+   }
+  },
+  {
+   "event": "end",
+   "t": 9.763,
+   "data": {
+    "status": "done",
+    "outcome": "patch v1: tests pass",
+    "report": "## Review (patch v1: tests pass)\n- **blocking** `more_itertools/more.py:4297` [llm] Changing `key is None` to a truthiness test means a valid callable key that is falsy is silently ignored. For example, a callable class instance that defines `__len__` returning 0 (or `__bool__` returning False) is skipped, so `all_unique(['a', 'A'], key=FalsyCallable())` returns True instead of applying the key. Use `key is None` to restore the original check.\n\n### Applied patch\n```diff\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -4295,5 +4295,5 @@\n     seenlist = []\n     seenlist_add = seenlist.append\n-    for element in map(key, iterable) if key else iterable:\n+    for element in map(key, iterable) if key is not None else iterable:\n         try:\n             if element in seenset:\n\n```"
+   }
+  },
+  {
+   "event": "grade",
+   "t": 19.19,
+   "data": {
+    "hidden_tests": [
+     "test_falsey_key_is_honoured"
+    ],
+    "hidden_failed": [],
+    "hidden_green": true,
+    "full_suite_green": true,
+    "output": "........................................... [  5%]\n........................ [  8%]\n........................................................... [ 16%]\n............................................................................................................. [ 30%]\n............................................................................................................ [ 44%]\n.................................................................................................................................. [ 61%]\n............................ [ 64%]\n................................................................................................................ [ 79%]\n......................................................................................................................................... [ 97%]\n......................                                                          [100%]\n772 passed, 21203 subtests passed in 8.69s"
+   }
+  }
+ ]
+}

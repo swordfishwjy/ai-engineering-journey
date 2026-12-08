@@ -1,0 +1,74 @@
+{
+ "model": "claude-haiku-5-5",
+ "recorded_on": "2026-12-08",
+ "rows": [
+  {
+   "case": "pr1311",
+   "flagged": true,
+   "blocking": 1,
+   "dropped": 0,
+   "proposals": 1,
+   "agent tests": "pass",
+   "hidden T": "✔",
+   "full suite": "✔",
+   "outcome": "patch v1: tests pass",
+   "pr": 1311,
+   "usage": {
+    "input_tokens": 2562,
+    "output_tokens": 760
+   },
+   "calls": 2
+  },
+  {
+   "case": "pr1309",
+   "flagged": true,
+   "blocking": 1,
+   "dropped": 0,
+   "proposals": 1,
+   "agent tests": "pass",
+   "hidden T": "✔",
+   "full suite": "✔",
+   "outcome": "patch v1: tests pass",
+   "pr": 1309,
+   "usage": {
+    "input_tokens": 2047,
+    "output_tokens": 478
+   },
+   "calls": 2
+  },
+  {
+   "case": "pr1345",
+   "flagged": true,
+   "blocking": 2,
+   "dropped": 0,
+   "proposals": 1,
+   "agent tests": "pass",
+   "hidden T": "✔",
+   "full suite": "✔",
+   "outcome": "patch v1: tests pass",
+   "pr": 1345,
+   "usage": {
+    "input_tokens": 3749,
+    "output_tokens": 2249
+   },
+   "calls": 3
+  },
+  {
+   "case": "pr1270",
+   "flagged": false,
+   "blocking": 0,
+   "dropped": 0,
+   "proposals": 0,
+   "agent tests": "-",
+   "hidden T": "✘",
+   "full suite": "✘",
+   "outcome": "no blocking findings",
+   "pr": 1270,
+   "usage": {
+    "input_tokens": 1770,
+    "output_tokens": 646
+   },
+   "calls": 1
+  }
+ ]
+}

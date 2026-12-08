@@ -138,8 +138,12 @@ async def run_case(case: Case, llm, model: str, auto_approve: bool = False) -> d
         print(f"\n  ── approval needed (proposal {v['attempt']}): {v['diagnosis']}\n{v['patch']}")
         ans = "" if auto_approve else (await asyncio.to_thread(input, "  approve [Enter] · feedback to revise > ")).strip()
         inputs = Command(resume={"approve": True} if not ans else {"approve": False, "feedback": ans})
+    row, _ = await score(case, st.values)
+    return row
 
-    final = st.values
+
+async def score(case: Case, final: dict) -> tuple[dict, Run | None]:
+    """The grader: did the review flag the bug, and do the agent's edits turn the hidden test T green?"""
     reintroduced = final.get("changed", {})
     flagged = any(
         f["tool"] == "llm" and f["severity"] != "info"
@@ -148,7 +152,7 @@ async def run_case(case: Case, llm, model: str, auto_approve: bool = False) -> d
     )  # fmt: skip
     edits = final.get("edits", []) if final.get("test_result") in ("pass", "no tests") else []
     graded = await run_suite(case, edits, case.test_files) if edits else None
-    return {
+    row = {
         "case": case.name,
         "flagged": flagged,
         "blocking": sum(f["severity"] == "blocking" for f in final.get("ranked", [])),
@@ -159,6 +163,7 @@ async def run_case(case: Case, llm, model: str, auto_approve: bool = False) -> d
         "full suite": "✔" if graded and graded.ok else "✘",
         "outcome": final.get("outcome", ""),
     }
+    return row, graded
 
 
 def table(rows: list[dict]) -> str:

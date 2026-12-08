@@ -1,6 +1,7 @@
 # Week 4: production agents (MCP, sandbox, UI, Code Review Agent)
 
 Concepts and diagrams: `../docs/week4-plan.md`. Each file's docstring has its commands.
+Public demo (replays the eval runs, no live API calls): `../code-review-demo/`, recorded by `reviewer.record_demo`.
 
 ## Setup (once)
 
@@ -172,7 +173,8 @@ graph TD;
 | `graph.py` | the real review graph: host checks → LLM review → fix → approval → sandbox tests | the module docstring diagram, `build()` |
 | `checks.py` | ruff + bandit JSON → findings on changed lines only | `ruff_findings()` |
 | `llm_nodes.py` | the 2 LLM calls (review, fix) + `FakeLLM` | `REVIEWER`, `review_function()` |
-| `evaluate.py` | reverse-the-fix harness: cases, oracle, grading | module docstring, `run_case()` |
+| `evaluate.py` | reverse-the-fix harness: cases, oracle, grading | module docstring, `run_case()`, `score()` |
+| `record_demo.py` | eval runs → JSON traces for `../code-review-demo` ($0: cache-only `ReplayLLM`) | `ReplayLLM`, `scrub()` |
 | `web.py` + `static/index.html` | FastAPI SSE backend + one HTML page with `EventSource` | `to_sse()`, `events()`, `get_run()` |
 | `config.py` + `compose.yaml` | `REVIEW_DB_URL`; Postgres-only compose (option 4) | the compose comments |
 | `diff.py` | diff → changed lines → enclosing functions (copied from Week 3) | `functions_in()` |
