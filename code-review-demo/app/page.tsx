@@ -54,7 +54,7 @@ const STEPS = [
 	{
 		n: "2",
 		title: "LLM judgment, per function",
-		body: "One Claude call per changed function, all in parallel (LangGraph Send). Structured output: each finding names a line and an input that breaks it. Findings outside the function are dropped.",
+		body: "One Claude call per changed function, all in parallel (LangGraph Send). Structured output: each finding cites a line; a blocking one must also name an input that breaks it. Findings outside the function are dropped.",
 		color: "border-violet-500",
 	},
 	{
@@ -66,7 +66,7 @@ const STEPS = [
 	{
 		n: "4",
 		title: "Verify in a sandbox",
-		body: "The approved patch goes on a fresh copy, and the repo's tests run in Docker with no network. If they fail, the output goes back to Claude for one more try (at most 2 test runs).",
+		body: "The approved patch goes on a fresh copy, and the repo's tests run in Docker with no network. If they fail, the output goes back to Claude for a revised fix, which you approve again (at most 2 test runs).",
 		color: "border-cyan-600",
 	},
 ];
@@ -144,8 +144,9 @@ export default function Home() {
 						<b>Why a workflow graph, not a free-roaming agent:</b> the review
 						path is known in advance, so code chooses the path and the model is
 						used only where judgment is needed (is this a bug? what is the
-						fix?). That keeps the model to 2–3 calls per PR, makes every step
-						inspectable, and gives a natural place for a human checkpoint.
+						fix?). In the eval that was 1–3 Claude calls per PR: one per changed
+						function, plus one per fix proposal. It also makes every step
+						inspectable and gives a natural place for a human checkpoint.
 					</p>
 				</Section>
 

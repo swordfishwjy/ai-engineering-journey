@@ -21,7 +21,7 @@ const WEEKS = [
 			"Corrective RAG: grade → rewrite once → refuse",
 		],
 		carried:
-			'Evaluate on a golden set before claiming anything. "Cite or drop": a finding outside its function is discarded.',
+			'Evaluate on a golden set before claiming anything. "Cite or drop": a finding outside its function is discarded. (The RAG system itself is a separate project.)',
 	},
 	{
 		week: "Week 3",
@@ -39,7 +39,7 @@ const WEEKS = [
 		week: "Week 4",
 		title: "Tools, sandboxing, shipping",
 		built: [
-			"MCP server for the repo tools; bridge used 5.2k input tokens vs 20.4k for Claude Code",
+			"MCP server exposing the same diff/AST analysis to Claude Code and a ReAct agent (separate from the review graph)",
 			"Docker sandbox: no network, read-only, capped; a test-driven fix loop",
 			"Live UI: FastAPI + SSE streaming LangGraph task events",
 			"Postgres checkpoints (runs survive restarts); a reverse-the-fix eval on real PRs",
@@ -70,7 +70,7 @@ export function Journey() {
 					</ul>
 					<p className="border-t border-slate-100 pt-2 text-sm text-slate-600">
 						<span className="font-semibold text-slate-800">
-							Used in the agent:{" "}
+							Ideas carried into the agent:{" "}
 						</span>
 						{w.carried}
 					</p>
